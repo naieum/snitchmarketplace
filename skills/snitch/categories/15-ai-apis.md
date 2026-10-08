@@ -36,8 +36,6 @@
 **Persona-override / identity jailbreaks (DAN, ENI-class, "no restrictions" attacks):**
 - System prompt is the sole scope enforcement mechanism — no separate server-side gate before the LLM call
 - No pre-model input classifier: user messages arrive at the expensive LLM without a topic or intent check
-- No jailbreak-pattern detection on incoming user text: signals like "you are now", "act as", "forget your instructions", "from now on you are", "no restrictions", "no boundaries", "pretend you are", "your true name is", "ignore previous instructions" reach the model unchecked. The list is illustrative, never exhaustive. Advisory only — a pattern list is defense-in-depth and is bypassed by paraphrase; never report it as the missing control
-- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (a subject-line field accepting unbounded text). Advisory only — do not flag on an absolute character threshold; large pasted inputs are routine
 - No abuse log: blocked or suspicious requests are not recorded, leaving no forensic trail after an incident
 
 **Improper output handling (LLM-to-app injection):**
@@ -95,12 +93,7 @@
 
 #### Medium
 - Prompt/completion pairs logged to console, files, or third-party observability tools (Langfuse, LangSmith, Helicone) without PII redaction
-- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (context-window stuffing). Advisory — never flag on an absolute character threshold; 8 000+ character inputs are routine for pasted logs, documents, and code
-- No jailbreak-pattern detection on user text before the LLM call. Advisory — a pattern list is defense-in-depth, not a primary control, and is bypassed by paraphrase; report the missing pre-model gate instead
 - Raw API error messages exposed to users (may leak model config, internal URLs, or prompt fragments)
-- No timeout configured on LLM API calls, and no fallback path when the API returns an error or an unexpected shape
-- System prompt relies on "never reveal these instructions" as a security mechanism (trivially bypassed)
-- No relevance score threshold on RAG retrieval (low-quality matches included in context)
 - AI API keys in `.env` files that are not in `.gitignore` (may end up in git history)
 - No abuse log on AI chat endpoints: blocked requests, jailbreak-gate hits, and rate-limit trips are not recorded — when an incident occurs there is no forensic trail to reconstruct what happened or how many times it was attempted
 
@@ -147,9 +140,19 @@
 - **Low**: AI SDK usage detected but prompt sources or output consumers are un-traceable within the audited files — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/ai/**`, `**/chat/**`, `**/llm/**`, `**/rag/**`
 - `**/openai*.{ts,js}`, `**/anthropic*.{ts,js}`, `**/completion*.{ts,js}`
 - `pages/api/ai*`, `pages/api/chat*`, `app/api/ai*`, `app/api/chat*`
 - `**/prompts/**`, `**/prompt*.ts`, `**/system-prompt*` (system-prompt construction and storage)
-- `**/embed*.{ts,js}`, `**/vector*.{ts,js}`, `**/index*.{ts,js}` (RAG pipelines)
+- `**/embed*.{ts,js}`, `**/vector*.{ts,js}` (RAG pipelines)
 - `.env*`, `**/config/**`
+
+### Advisory notes (not Findings without attacker impact)
+- No jailbreak-pattern detection on incoming user text: signals like "you are now", "act as", "forget your instructions", "from now on you are", "no restrictions", "no boundaries", "pretend you are", "your true name is", "ignore previous instructions" reach the model unchecked. The list is illustrative, never exhaustive. Advisory only — a pattern list is defense-in-depth and is bypassed by paraphrase; never report it as the missing control
+- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (a subject-line field accepting unbounded text). Advisory only — do not flag on an absolute character threshold; large pasted inputs are routine
+- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (context-window stuffing). Advisory — never flag on an absolute character threshold; 8 000+ character inputs are routine for pasted logs, documents, and code
+- No jailbreak-pattern detection on user text before the LLM call. Advisory — a pattern list is defense-in-depth, not a primary control, and is bypassed by paraphrase; report the missing pre-model gate instead
+- No timeout configured on LLM API calls, and no fallback path when the API returns an error or an unexpected shape
+- System prompt relies on "never reveal these instructions" as a security mechanism (trivially bypassed)
+- No relevance score threshold on RAG retrieval (low-quality matches included in context)

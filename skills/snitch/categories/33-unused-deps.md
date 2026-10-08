@@ -28,17 +28,13 @@ If zero hits are found in source files (excluding `node_modules/`), the package 
 - **Unused dependencies**: manifest entries whose package name is never imported/required/`use`d anywhere in the source tree
 - **Dead files**: source files with zero inbound imports and not in the entry-point set (treat tests as entry points — a file imported only by a test isn't "dead")
 - **Dead exports**: top-level exported functions/classes/consts whose names appear nowhere else in the codebase (framework-convention exports excepted — see NOT Vulnerable)
-- **Commented-out code blocks** left as "documentation" — they go stale, mislead readers, and may contain leaked secrets or vulnerable patterns
 - **Vendored copies** of upstream packages in `vendor/` or `third_party/` no longer referenced by the build system
-- **Formally deprecated packages** still installed — a package the registry marks deprecated receives no security fixes, so an advisory against it never gets a patched version. Read the `deprecated` field rather than judging by age
 - Build/dev tools listed under `dependencies` instead of `devDependencies`: `eslint`, `prettier`, `typescript`, `jest`, `vitest`, `webpack`, `vite`, `esbuild`, `@types/*`, linting configs, test frameworks, build plugins
 
 ### Actually Vulnerable
 - Package in `dependencies` with zero import hits in any source file — pure attack surface, zero benefit; especially dangerous when the unused package has known CVEs (cross-reference Category 27)
 - Postinstall / preinstall hooks on unused packages — they still run on `npm install` even if never imported (see also Category 66)
-- A file containing sensitive logic (auth, payment, crypto) no longer reachable from any entry point — it ships unaudited and is exploitable via a forgotten import path
 - A vendored fork of a popular library, unmaintained and unreferenced — feeds dependency-confusion attacks if a name collision is later introduced
-- A package the registry marks `deprecated`, still in `dependencies` — no upstream maintainer means no patched version when an advisory lands (quote the `deprecated` field, not a version heuristic)
 - Dev tools placed under `dependencies` — a test runner or bundler installed into the production image widens the runtime's reachable code for no shipped feature
 
 ### NOT Vulnerable
@@ -66,11 +62,12 @@ If zero hits are found in source files (excluding `node_modules/`), the package 
 - The impact link: why this entry is attack surface — known CVEs (Category 27), install hooks that still run (Category 66), or unaudited sensitive logic shipping in a dead file
 
 ### Confidence Scoring
-- **High**: zero references after searching source files, config files, and npm scripts; no dynamic-import patterns or monorepo cross-package imports in play. Also High: a dev tool unambiguously listed under `dependencies`, or a registry-deprecated package quoted from its own metadata.
+- **High**: zero references after searching source files, config files, and npm scripts; no dynamic-import patterns or monorepo cross-package imports in play. Also High: a dev tool unambiguously listed under `dependencies`.
 - **Medium**: zero source imports found, but framework path-based discovery or config-file loading could not be fully ruled out.
 - **Low**: dynamic imports (`import()`, `require(varName)`, `__import__`), monorepo boundaries, or runtime plugin loading make the import graph unresolvable — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - Every manifest listed under Detection (scan every entry under `dependencies`)
 - `**/src/**/*.{ts,tsx,js,jsx}`, `**/app/**/*.{ts,tsx}`, `**/pages/**/*.{ts,tsx}`
 - Config files: `tailwind.config.*`, `next.config.*`, `jest.config.*`, `vite.config.*`

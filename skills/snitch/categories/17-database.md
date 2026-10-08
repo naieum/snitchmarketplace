@@ -71,6 +71,7 @@ surfaced it.
 - Low: the interpolated value's source cannot be traced (dynamic dispatch, external caller) → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `prisma/schema.prisma`, `drizzle.config.ts`
 - `**/db*.ts`, `lib/prisma.ts`, `lib/db.ts`
 - `.env*`

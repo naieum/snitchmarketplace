@@ -136,6 +136,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: Services use mTLS via Istio STRICT mode with AuthorizationPolicy. Kubernetes has default-deny NetworkPolicy. Per-service credentials from secrets manager. Circuit breakers on all external calls. Or application is monolithic (not microservices).
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/k8s/**`, `**/kubernetes/**`, `**/deploy/**`, `**/manifests/**`
 - `**/networkpolicy*.yaml`, `**/networkpolicy*.yml`
 - `**/istio/**`, `**/linkerd/**`, `**/envoy/**`

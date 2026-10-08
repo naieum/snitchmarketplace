@@ -43,6 +43,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: Logging explicitly redacts sensitive fields. Error responses return generic messages in production. Verbose errors guarded by NODE_ENV !== 'production'. Error tracking uses PII filtering (Sentry data scrubbing, etc.).
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/logger*.ts`, `**/logging*.ts`
 - `**/error*.ts`, `**/middleware*.ts`
 - Error boundary components, API error handlers

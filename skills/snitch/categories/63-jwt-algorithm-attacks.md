@@ -50,6 +50,7 @@
 - **Low**: verification configuration is not fully visible, or the behavior depends on library version (older `jsonwebtoken` respecting `header.alg`) — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/auth*.ts`, `**/middleware/auth*`, `**/jwt*.ts`, `**/verify*.ts`
 - Session / token issuance handlers
 - OIDC callback handlers

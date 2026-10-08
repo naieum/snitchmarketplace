@@ -63,6 +63,7 @@
 - **Low**: cannot establish that the application is production, or monitoring may be injected at deploy time (sidecars, agents, environment) — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/instrument*.{ts,js}`, `**/tracing*.{ts,js}`, `**/telemetry*.{ts,js}`
 - `**/logger*.{ts,js}`, `**/logging*.{ts,js}`
 - `**/sentry*.{ts,js}`, `**/datadog*.{ts,js}`, `**/newrelic*.{ts,js}`

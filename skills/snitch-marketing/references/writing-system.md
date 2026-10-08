@@ -105,3 +105,5 @@ the sample is too small to carry.
 - **Config** (`snitch-marketing.config.md`, `copy-lint` block): `enabled`, `report-mode`,
   `audit-mode`, `max-report-score`. Disabling the block skips the scored lens; the
   anti-hallucination rules and Cat 117's dark-pattern findings are untouched at every value.
+
+For samples below 50 words, report raw hits and word count only. JSON carries `short_sample: true` and `violations_per_100_words: null`; text prints `rate: n/a`. Missing paths return exit 2. Names and digits no longer suppress W9 comparison review, and curly apostrophes retain their evidence offsets. These output changes are shared with the UX-owned linter.

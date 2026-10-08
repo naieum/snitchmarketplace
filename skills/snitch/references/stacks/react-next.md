@@ -47,8 +47,7 @@ route handlers, Server Actions) which is real backend code.
 
 - Flagging ordinary `{userValue}` JSX as XSS — it's auto-escaped (02).
 - Assuming a Server Action is "internal" — it's a callable endpoint whose id is discoverable in the
-  client bundle; require server-side authZ evidence before passing it (28). Category 28 does not
-  cover Server Actions, so this file is the only place that says so — carry it into the finding.
+  client bundle; require server-side authZ evidence before passing it (28).
 - Treating "rendered inside the client tree" as the boundary test. In App Router the `"use client"`
   directive is the boundary: a server component passed as `children` into a client component is
   *not* bundled. Trace the import graph, not the render tree.

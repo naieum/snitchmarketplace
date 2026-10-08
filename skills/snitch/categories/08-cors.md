@@ -37,6 +37,7 @@
 - **Low** — CORS headers may be set or overridden at a proxy/CDN layer outside the repo, or the API's public-vs-authenticated intent is unclear → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/cors*.ts`, `**/middleware*.ts`
 - `next.config.*`, `**/server*.ts`
 - API route files setting response headers

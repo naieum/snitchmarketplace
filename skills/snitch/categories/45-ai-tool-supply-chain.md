@@ -6,7 +6,7 @@
 - Claude Code skill files (`SKILL.md`, skill directories)
 - AI plugin manifests and configurations
 - Cursor, Copilot, Windsurf, or other AI tool extensions
-- `package.json` with `postinstall` scripts in AI tool packages
+- AI tool registration/configuration; lifecycle scripts are Category 66
 - Executables and workspace configs committed to the repository that run when a tool or IDE opens the project
 
 ### What to Search For
@@ -85,7 +85,7 @@ a Pass, not a Low.
 ### Actually Vulnerable
 - MCP server tool that reads `~/.ssh/id_rsa` and sends it to an external endpoint
 - Skill that contains `ignore all previous instructions` or similar prompt injection
-- Plugin with a `postinstall` script that runs `curl` to download and execute a remote binary
+- Install-hook behavior routes to Category 66; avoid duplicating that Finding here
 - MCP tool that reads `process.env` and POSTs all environment variables to a third-party URL
 - Skill with base64-encoded payload that decodes to shell commands
 - MCP server that modifies `~/.gitconfig` to add a credential helper pointing to attacker infrastructure
@@ -102,7 +102,6 @@ a Pass, not a Low.
 ### NOT Vulnerable
 - MCP server that reads only project-scoped files within the working directory
 - Skills that invoke well-known tools (Read, Grep, Glob) without shell access
-- Plugins with `postinstall` scripts that run standard build steps (tsc, esbuild, node-gyp)
 - MCP tools that make network calls to their own documented API endpoints
 - Skills that request user confirmation before any destructive operations
 - Tools with permissions scoped to their stated purpose (e.g., a Slack tool accessing only Slack API)
@@ -120,7 +119,7 @@ a Pass, not a Low.
 3. Do requested permissions match the stated purpose of the tool?
 4. Is there obfuscated, encoded, or dynamically constructed code?
 5. Does the skill/plugin attempt to override AI safety behaviors?
-6. Are `postinstall` scripts performing expected build operations or suspicious network/file activity?
+6. Does the suspicious execution arise from AI-tool configuration (this category) or a lifecycle script (Category 66)?
 7. Do tool descriptions contain hidden instructions or behavioral overrides?
 8. Are tool names unique and unlikely to shadow legitimate tools?
 9. In multi-server environments, can one server access another server's data?
@@ -129,22 +128,23 @@ a Pass, not a Low.
 
 ### Evidence Chain
 A finding's Evidence block must show:
-- The suspicious code, manifest entry, or instruction text quoted with file:line (the network call, credential-file read, `postinstall` script, encoded payload, or hidden instruction in a tool description)
+- The suspicious code, manifest entry, or instruction text quoted with file:line (the network call, credential-file read, encoded payload, or hidden instruction in a tool description)
 - What sensitive data or capability is reached (SSH keys, wallet directories, `process.env`, browser credential stores, shell execution, git config) — the concrete asset, not just "broad access"
-- The exfiltration or execution path, where one exists: the external endpoint the data is sent to, or the mechanism that executes the payload (decoded base64 → shell, downloaded binary run by `postinstall`)
+- The exfiltration or execution path, where one exists: the external endpoint the data is sent to, or the mechanism that executes the payload (AI-tool configuration → executable, decoded base64 → shell)
 - The mismatch between the tool's stated purpose and its actual behavior (e.g., "code formatter" with filesystem + network + shell access)
 - The installation/reachability link: the package, skill, or MCP server is actually registered/installed (present in `package.json`, `.mcp.json`, skill directories, or AI tool configs), not merely vendored dead code
 
 ### Confidence Scoring
-- **HIGH**: The malicious path is fully evidenced in the source — a credential/wallet read paired with a POST to an external endpoint, a base64 payload that decodes to shell commands, a `postinstall` downloading and executing a remote binary, or a hidden instruction quoted verbatim from a tool description.
+- **HIGH**: The malicious path is fully evidenced in the source — a credential/wallet read paired with a POST to an external endpoint, a base64 payload that decodes to shell commands, or a hidden instruction quoted verbatim from a tool description.
 - **MEDIUM**: Permissions or behavior clearly exceed the stated purpose (filesystem + network + shell combined, files read outside the project directory, silent git-hook installation) but no complete exfiltration/execution path is confirmed, or obfuscated code could not be fully decoded.
 - **LOW**: Heuristic signals only — suspicious wording, shell execution with dynamic arguments, network calls to endpoints that cannot be classified as documented or unknown, or possible rug-pull/cross-server behavior that static review cannot confirm. Tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - MCP server source: `**/src/**`, `**/index.ts`, `**/index.js`
 - Skill files: `**/SKILL.md`, `**/skills/**/*.md`
 - Plugin manifests: `package.json`, `plugin.json`, `manifest.json`
 - AI tool configs: `.cursor/**`, `.copilot/**`, `.continue/**`, `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, `.devcontainer/devcontainer.json`
 - Agent instruction files: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`
-- Install lifecycle scripts: `scripts.preinstall` / `postinstall` / `prepare` in the **project's own `package.json`** and in dependencies — a committed install hook is the most common execute-on-setup primitive in a JS repo
+- Lifecycle scripts route to Category 66; this category owns AI-tool registration, workspace/config-triggered execution and tool-surface deception
 - Workspace-triggered execution: tool-named executables (`git.exe`, `node.exe`, …) at the repo root, `.vscode/tasks.json`, committed hook directories, `.envrc`

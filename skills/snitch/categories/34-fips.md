@@ -60,6 +60,7 @@
 - **Low**: the algorithm string appears only in comments, tests, or vendored code, or FIPS applicability cannot be established at all — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/crypto*.{ts,js}`, `**/tls*.{ts,js}`, `**/ssl*.{ts,js}`
 - `nginx.conf`, `haproxy.cfg`, `*.pem`, `.env*`
 - Any file with `createCipheriv`, `createHash`, `generateKeyPair`

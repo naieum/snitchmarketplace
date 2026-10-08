@@ -98,6 +98,7 @@ any other user-controlled value is followed, and say which cache key it is absen
 - **Low**: the route's data dependence could not be established (the per-user read happens behind a helper the scan could not resolve), or the cache configuration lives entirely outside the repository — tag `needs human verification` and keep the finding rather than dropping it.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `vercel.json`, `netlify.toml`, `wrangler.toml`, `wrangler.jsonc`, `*.vcl`, `nginx.conf`, `**/nginx/**`, `**/cloudfront*.tf`, `**/cdn*.tf`
 - `next.config.{js,ts,mjs}` (`headers`, `rewrites`, `trailingSlash`), `nuxt.config.ts` (`routeRules`), `svelte.config.js`
 - `app/**/route.{ts,js}` and `app/**/page.{tsx,jsx}` for `export const revalidate` / `export const dynamic`

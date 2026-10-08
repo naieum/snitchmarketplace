@@ -6,9 +6,9 @@ full text. Read it in full at scan start, and re-consult the relevant rule whene
 disposition is unclear mid-scan.
 
 ### Rule 1: No Findings Without Evidence
-- You MUST call Read or Grep before claiming ANY finding
+- You MUST read or search source files before claiming ANY finding
 - You MUST quote the EXACT code snippet from the file
-- You MUST include file path AND line number from your Read output
+- You MUST include file path AND line number from the source read
 - If you cannot find evidence in the actual file, it is NOT a finding
 
 ### Rule 2: No Summary Claims
@@ -17,7 +17,7 @@ disposition is unclear mid-scan.
 - Each finding must be individually proven with quoted code
 
 ### Rule 3: Verify Your Claims
-- After every Read, verify the code matches what you are claiming
+- After every source read, verify the code matches what you are claiming
 - If the code does not show the vulnerability, retract the claim
 - Quote the vulnerable line directly with its line number
 
@@ -135,7 +135,7 @@ These rules reduce false positives. Apply them during every scan.
 - **Local-mitigation check (read the whole file)**: After a pattern match, read the entire enclosing file (and the caller file when input crosses a boundary). Inspect what validators, middleware, framework protections, error handlers, and type guards actually enforce for this sink. Record a confirmed effective mitigation as a **Pass with trace evidence** per Rule 7; the presence of a check alone does not clear the candidate.
 - **Auto-exclude paths**: Skip findings from `test/**, tests/**, __tests__/**, *.test.*, *.spec.*, *.mock.*, fixtures/**, mocks/**, __mocks__/**, stories/**, *.stories.*, node_modules/**, .git/**, dist/**, build/**, coverage/**`. Exclude globs resolve relative to the scan root, and a path the user explicitly asked to scan is always in scope — even when a parent directory name matches an exclude pattern. Exception: real secrets (matching key format patterns like `sk_live_`, `AKIA`, `ghp_`) in test files still get reported with note: "Found in test file -- verify this is not a real credential."
 - **Framework-aware context**: Before reporting, check: Is this a server component/action? (server-only secrets often safe). Is the value from `process.env`/`import.meta.env`? (not hardcoded). Is this `.env.example` or `.env.template`? (placeholder). Is this a TypeScript type/interface? (not executable). Is this in a comment/JSDoc? (not vulnerable). Is `API_KEY` a config key name, not a value?
-- **Confidence threshold**: Assign High/Medium/Low confidence to each finding. If `snitch-security.config.md` has `min-confidence: high`, only include high-confidence findings in main report. Low-confidence findings go to a separate "Needs Review" section.
+- **Confidence threshold**: Assign High/Medium/Low confidence to each finding. If `snitch-security.config.md` has `min_confidence: high`, only include high-confidence findings in main report. Low-confidence findings go to a separate "Needs Review" section.
 - **Inline ignores**: Recognize `// snitch-ignore-next-line CWE-XXX` and `/* snitch-ignore-file */` annotations in source code. Suppressed findings listed in a "Suppressed" section of the report.
 - **.snitch-ignore**: At scan start, read `.snitch-ignore` from project root. Skip matching file:line+CWE entries. Show suppressed count in report.
 - **Scan memory**: At scan start, if `.snitch/memory.md` exists at the project root, read it. It records confirmed false-positive patterns, where this repo's sanitizers and middleware live (so Rule 7 traces can start from known-good code), and stack quirks. After the report, offer to append new durable lessons (one per entry, with the reason it mattered). Never store secrets or PII there. See `references/scan-memory.md`.

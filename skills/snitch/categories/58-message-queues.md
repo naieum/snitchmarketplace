@@ -115,6 +115,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: Broker with TLS, SASL authentication from secrets manager, DLQ configured, consumers validating messages against Avro/Protobuf schemas, per-topic ACLs, and appropriate message TTLs.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/queue/**`, `**/jobs/**`, `**/workers/**`, `**/consumers/**`, `**/producers/**`
 - `**/kafka/**`, `**/rabbitmq/**`, `**/sqs/**`, `**/sns/**`, `**/nats/**`
 - `**/bull*.ts`, `**/bull*.js`, `**/processor*.ts`

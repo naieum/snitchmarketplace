@@ -14,7 +14,7 @@
 **JavaScript/TypeScript (Express, Next.js, Fastify):**
 - No token or origin verifier anywhere in a mutation handler's middleware chain. **Match the behavior, not a package name** — a locally-defined verifier counts whatever it is called, and an unrecognised name is not the same as an absent defense
 - POST/PUT/DELETE routes with no CSRF token validation
-- Session cookies set without `SameSite` attribute or with `SameSite=None` without `Secure`
+- SameSite posture as context for cross-site mutation; Category 4 owns standalone cookie-flag Findings. Prove a reachable mutation without effective CSRF protection, not merely a missing attribute
 - Forms rendered without `<input type="hidden" name="_csrf">`
 - Next.js API routes accepting mutations without CSRF verification
 - Custom CSRF implementations with weak tokens. What to check: the token comes from a CSPRNG
@@ -113,6 +113,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: API-only backend using Bearer token authentication with no cookies. Or SPA using `Authorization: Bearer` headers (not cookie-based auth). Stateless JWT in Authorization header eliminates CSRF risk.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/middleware*.ts`, `**/middleware*.js`, `**/middleware*.py`
 - `**/app.ts`, `**/app.js`, `**/server.ts`, `**/server.js`
 - `**/settings.py`, `**/config.py`

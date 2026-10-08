@@ -43,7 +43,7 @@ text is the most common false-positive generator in this stack.
 | `system`, backticks, `%x()`, `Open3` with input | command injection | 10 |
 | `Marshal.load`, `YAML.load` (pre-Psych-4), `Oj` in compat mode | insecure deserialization | 65 |
 | `redirect_to params[:url]` without allow-list | open redirect | 05 |
-| `Net::HTTP` / `HTTParty` / `Faraday` to a user-supplied URL | SSRF / cloud metadata | 05 / 64 |
+| `Net::HTTP` / `HTTParty` / `Faraday` to a user-supplied URL | SSRF / cloud metadata | 05 |
 | `Nokogiri::XML` with a config block enabling `noent` on untrusted XML | XXE | 49 |
 | `Model.find(params[:id])` / `where(id: params[:id])` with no `current_user` or tenant scope | IDOR — the most common Rails authz bug | 28 |
 | `.permit!` anywhere on a params object, or `update(params[:user])` without `permit` | mass assignment | 28 |

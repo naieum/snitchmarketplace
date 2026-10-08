@@ -136,6 +136,7 @@ Severity is about the sink and its reachability; Confidence below is about how c
 - **Low** — interpolation pattern present but the source is un-traceable (dynamic dispatch, external caller, generated code) → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/db*.ts`, `**/query*.ts`, `**/sql*.ts`
 - `**/repository*.ts`, `**/model*.ts`
 - Database migration files, raw query utilities

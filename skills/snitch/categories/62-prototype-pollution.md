@@ -46,6 +46,7 @@
 - **Low**: heuristic match or un-traceable key source — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/middleware/**`, `**/config*.ts`, `**/options*.ts`
 - Request body handlers, query string processors
 - Template engines and rendering utilities (pollution often changes template behavior)

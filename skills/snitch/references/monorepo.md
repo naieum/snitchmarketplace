@@ -30,7 +30,7 @@ Enter selection:
 
 ## Scoping
 
-If specific packages selected, restrict Grep/Glob to those directories only.
+If specific packages selected, restrict searches by content and path to those directories only.
 
 Report findings grouped by package:
 ```

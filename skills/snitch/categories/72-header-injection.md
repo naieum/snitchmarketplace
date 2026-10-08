@@ -83,6 +83,7 @@ assuming a guard.
 - **Low**: header value derives from input whose format is constrained upstream (server-generated token, validated enum) or the path appears dev-only/unreachable and could not be fully traced — tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/proxy*.{ts,js}`, `**/forward*.{ts,js}`, `**/gateway*.{ts,js}` (request-forwarding code)
 - `**/webhook*.{ts,js}`, `**/dispatch*.{ts,js}` (outbound webhook dispatchers with custom header maps)
 - `**/middleware/**` (custom auth / CORS helpers that write headers)

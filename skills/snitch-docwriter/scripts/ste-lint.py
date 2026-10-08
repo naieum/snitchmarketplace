@@ -1,38 +1,54 @@
 #!/usr/bin/env python3
-"""ste-lint.py — deterministic anti-slop scorer for snitch-docwriter.
+"""ste-lint.py: deterministic anti-slop scorer for snitch-docwriter.
 
 Every check below is keyed to a rule ID in references/rules.md (W2, W4, W5, V1, V2, V4,
-V5, S2, S3, P1, P2, T1) — see RULE_LABELS. rules.md's own "linted" column names exactly
-which of its 21 rule IDs this script can check; the rest (W1, W3, W6, S1, S4, S5, V3, T2,
-T3, listed in NOT_LINTED) need human judgment, not a regex.
+V5, S2, S3, P1, P2, T1), listed in RULE_LABELS. rules.md's own "linted" column names
+exactly which of its 21 rule IDs this script can check. The rest (W1, W3, W6, S1, S4, S5,
+V3, T2, T3, listed in NOT_LINTED) need human judgment, not a regex.
 
-Score = total violations per 100 words (length-normalized; noisy under ~50 words).
+Score = total violations per 100 words. The rate is length-normalized and noisy under 50
+words, so a sample under 50 words reports `short_sample: true`, raw hits, and no rate.
 Target bands (see SKILL.md): strict <= 1.5/100w, flavored <= 2.5/100w. W4 and W5 hits are
-"banned outright, both modes" in rules.md, so `banned_word_hits` must be zero in either
-mode regardless of the score band. The bands were re-checked after the V1/V4 guards below
-went in: eleven uncontrolled technical SKILL.md files in the family score 3.6-6.5/100w,
-and the files written under this system score 0.0-0.8/100w. The bands still separate the
-two, so they are unchanged.
+rejected in both modes after adjudication (rules.md), so `banned_word_hits` is the count a
+reviewer must clear or justify, regardless of the score band. Every hit is a candidate:
+exact labels, terms of art, quoted output, and necessary uncertainty can justify keeping
+it. The per-rule adjudication notes in RULE_NOTES travel with the output.
+
+Mode differences implemented here (rules.md, "Mode differences"):
+  S2 cap   strict applies the 20-word instruction cap to every sentence; flavored uses the
+           25-word descriptive cap.
+  W2       `whilst` and `amongst` count in flavored mode only. Strict follows the requested
+           dialect (W6), and en-GB prose uses both words.
 
 Usage:
-  python3 ste-lint.py file.md [more files or globs]    # per-file summary table, flavored
-  python3 ste-lint.py --evidence file.md               # file:line + rule ID + sentence
-  python3 ste-lint.py --mode strict file.md            # strict-mode thresholds
-  python3 ste-lint.py --json file.md                   # full JSON per file, with evidence
-  python3 ste-lint.py < draft.txt                      # JSON detail on stdin, flavored
-  python3 ste-lint.py --mode strict < draft.txt        # JSON detail, strict thresholds
+  python3 ste-lint.py file.md [more files, globs, or directories]   # per-file table, flavored
+  python3 ste-lint.py --evidence file.md        # file:line + rule ID + sentence per hit
+  python3 ste-lint.py --mode strict file.md     # strict: 20-word cap, whilst/amongst not counted
+  python3 ste-lint.py --json file.md            # full JSON per file, with evidence
+  python3 ste-lint.py < draft.txt               # JSON detail on stdin, flavored
+  python3 ste-lint.py --mode strict < draft.txt # JSON detail on stdin, strict
+  python3 ste-lint.py --help
+
+Exit status: 0 on success, 2 when an input cannot be read or an option is invalid.
 
 Every hit carries the 1-based line of the source file it came from, so an audit finding
 can cite file:line with the exact sentence and the rule ID (SKILL.md's finding format).
 A sentence that breaks one rule twice is counted twice and reported once.
 
-Code fences and inline code spans are stripped before scoring — code is never linted. A
-leading YAML frontmatter block (SKILL.md metadata), markdown table rows (any line
-containing "|"), and blockquote lines (leading ">") are stripped too: none of that is
-prose, and a substitution table like rules.md's own W2 table would otherwise score as a
-pile of rule violations.
+What is masked before scoring (line numbers survive): a leading YAML frontmatter block,
+fenced code blocks, inline code spans (shown as `…` in evidence), URLs, markdown link
+targets, GitHub callout markers such as `[!WARNING]`, and the `>` blockquote prefix. The
+quoted or callout prose behind that prefix is scored. Markdown table rows (any line
+containing "|") are dropped, not blanked: a substitution table like rules.md's own W2
+table would otherwise score as a pile of rule violations. Curly apostrophes and quotes are
+normalized to ASCII so pasted text and typed text count the same words.
 """
-import re, sys, json, glob, os
+import argparse
+import glob
+import json
+import os
+import re
+import sys
 
 RULE_LABELS = {
     "W2": "short word wins (W2)", "W4": "marketing adjective (W4)", "W5": "filler frame (W5)",
@@ -40,39 +56,99 @@ RULE_LABELS = {
     "V5": "phrasal verb (V5)", "S2": "sentence length cap (S2)", "S3": "contraction (S3)",
     "P1": "semicolon (P1)", "P2": "em dash (P2)", "T1": "paragraph length/topic (T1)",
 }
-# Rule IDs from references/rules.md that need human judgment — no check below covers them.
+# Rule IDs from references/rules.md that need human judgment. No check below covers them.
 NOT_LINTED = ["W1", "W3", "W6", "S1", "S4", "S5", "V3", "T2", "T3"]
 
-# W2 — the "Not" column of rules.md's substitution table (with plain inflections of the
-# same words; never a word the table doesn't name).
-W2_WORDS = ["begin", "begins", "began", "beginning", "commence", "commences", "commenced",
-    "commencing", "initiate", "initiates", "initiated", "initiating", "utilize", "utilizes",
-    "utilized", "utilizing", "leverage", "leverages", "leveraged", "leveraging", "facilitate",
-    "facilitates", "facilitated", "facilitating", "ensure", "ensures", "ensured", "ensuring",
-    "prior to", "subsequent to", "regarding", "concerning", "obtain", "obtains", "obtained",
-    "obtaining", "acquire", "acquires", "acquired", "acquiring", "demonstrate", "demonstrates",
-    "demonstrated", "demonstrating", "additionally", "furthermore", "moreover", "numerous",
-    "myriad", "a plethora of", "in order to", "whilst", "amongst", "comprehensive",
-    "comprehensively"]
+# The adjudication clauses rules.md attaches to the rules that misfire most often. They
+# are printed under the evidence and carried in the JSON so a reader of the output sees
+# them without opening rules.md.
+RULE_NOTES = {
+    "W2": "candidate only: W2 covers the verb or adverb sense. Exact labels, terms of art "
+          "(acquire the lock), and the requested dialect stay. `ensure` becomes `make sure` "
+          "only where meaning survives.",
+    "W4": "candidate only: a literal or technical sense (unlock the device, robust regression) "
+          "is not promotional use.",
+    "V1": "candidate only: passive stays when the actor is unknown or irrelevant.",
+    "S2": "the cap counts words after code spans, URLs, and links are masked.",
+}
 
-# W4 — "Banned outright, both modes" marketing adjectives, verbatim from rules.md (plus
-# plain inflections).
+# W2: the "Not" column of rules.md's substitution table, with plain inflections of the
+# same words (en-US and en-GB), never a word the table does not name. Noun-only forms
+# such as `beginning` are left out: W2 covers the verb or adverb sense.
+W2_WORDS = ["begin", "begins", "began", "begun", "commence", "commences", "commenced",
+    "commencing", "initiate", "initiates", "initiated", "initiating", "utilize", "utilizes",
+    "utilized", "utilizing", "utilise", "utilises", "utilised", "utilising", "leverage",
+    "leverages", "leveraged", "leveraging", "facilitate", "facilitates", "facilitated",
+    "facilitating", "ensure", "ensures", "ensured", "ensuring", "prior to", "subsequent to",
+    "regarding", "concerning", "obtain", "obtains", "obtained", "obtaining", "acquire",
+    "acquires", "acquired", "acquiring", "demonstrate", "demonstrates", "demonstrated",
+    "demonstrating", "additionally", "furthermore", "moreover", "numerous", "myriad",
+    "a plethora of", "in order to", "comprehensive", "comprehensively"]
+# Counted in flavored mode only. en-GB prose uses both, and strict follows the dialect (W6).
+W2_FLAVORED_ONLY = ["whilst", "amongst"]
+
+# W2 look-alikes that are not the verb or adverb sense. Each pattern names a context in
+# which the matched word is a noun, an adjective, or a term of art.
+W2_SKIP = [
+    # `leverage` as a noun: "the leverage ratio", "financial leverage", "use leverage"
+    re.compile(r"\b(?:the|a|an|this|that|its|their|our|your|his|her|of|with|use|uses|used|"
+               r"using|more|less|high|higher|low|lower|financial|operating|net|gross)\s+"
+               r"leverage\b", re.I),
+    re.compile(r"\bleverage\s+(?:ratio|ratios|point|points|effect|effects)\b", re.I),
+    # `concerning` as an adjective: "a concerning trend", "is concerning"
+    re.compile(r"\b(?:a|an|the|very|more|most|less|quite|is|are|was|were|be|been|being|"
+               r"seems|seemed|looks|looked)\s+concerning\b", re.I),
+    # `acquire` as a concurrency term of art
+    re.compile(r"\bacquir(?:e|es|ed|ing)\s+(?:the|a|an|this|that|each|its|their|both|all|"
+               r"two|another)?\s*(?:read\s+|write\s+|shared\s+|exclusive\s+|global\s+)?"
+               r"(?:lock|locks|mutex|mutexes|semaphore|semaphores|lease|leases|latch|latches)\b",
+               re.I),
+]
+
+# W4: marketing adjectives, verbatim from rules.md plus plain inflections. Rejected in
+# both modes after adjudication.
 W4_MARKETING = ["seamless", "seamlessly", "robust", "powerful", "cutting-edge", "effortless",
     "effortlessly", "world-class", "next-generation", "revolutionary", "blazing",
     "lightning-fast", "elegant", "delightful", "turnkey", "best-in-class", "state-of-the-art",
     "game-changing", "first-class", "battle-tested", "enterprise-grade", "supercharge",
     "unlock", "unlocks", "unleash", "unleashes", "empower", "empowers"]
 
-# W5 — "Banned outright, both modes" filler frames, verbatim from rules.md.
+# W4 literal or technical senses that are not promotional use.
+W4_SKIP = [
+    # unlocking a real thing
+    re.compile(r"\bunlock(?:s|ed|ing)?\s+(?:the|a|an|this|that|your|its|each|every|my|our)\s+"
+               r"(?:\w+\s+)?(?:device|devices|screen|phone|door|doors|account|accounts|file|"
+               r"files|lock|keychain|disk|volume|bootloader|user|users|card|sim|row|rows|"
+               r"table|tables|mutex|record|records|wallet|session|vault|key|keys)\b", re.I),
+    # robust as a statistical or control-theory term
+    re.compile(r"\brobust\s+(?:regression|statistics|statistic|estimator|estimators|"
+               r"estimation|standard\s+errors|control|optimization|optimisation|covariance|"
+               r"scaler|scaling|to\b)", re.I),
+    # first-class as a programming-language term
+    re.compile(r"\bfirst-class\s+(?:functions?|values?|citizens?|objects?|types?|modules?|"
+               r"continuations?)\b", re.I),
+]
+
+# W5: filler frames, verbatim from rules.md. Rejected in both modes after adjudication.
 W5_FILLER = ["it is important to note", "it should be noted", "it is worth noting",
     "please note that", "due to the fact that", "in the event that", "a variety of",
     "aforementioned", "henceforth", "therein"]
 
-# V2 — the verb phrases rules.md names, plus the "___tion of" pattern it also names.
-V2_VERB_PHRASES = r"\b(?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carry out|carries out|carried out|make use of|makes use of|made use of)\b"
-V2_TION_OF = r"\b\w{4,}tion\s+of\b"
+# V2: the verb phrases rules.md names, plus "___tion of" when a light verb precedes it.
+# "The configuration of the proxy" is a noun phrase and is not a hit. "Make a configuration
+# of the proxy" hides the verb and is.
+V2_VERB_PHRASES = re.compile(
+    r"\b(?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carry out|carries out|carried out|"
+    r"carrying out|make use of|makes use of|made use of|making use of)\b", re.I)
+V2_LIGHT_VERB = (r"(?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carr(?:y|ies|ied|ying)\s+out|"
+                 r"make|makes|made|making|do|does|did|doing|undertake|undertakes|undertook|"
+                 r"undertaken|undertaking|provide|provides|provided|providing|give|gives|gave|"
+                 r"given|giving)")
+V2_TION_OF = re.compile(
+    rf"\b{V2_LIGHT_VERB}\s+(?:an?\s+|the\s+|its\s+|their\s+|your\s+)?(?:\w+\s+)?\w{{4,}}tion\s+of\b",
+    re.I)
 
-# V5 — the phrasal verbs rules.md names (plus plain inflections).
+# V5: the phrasal verbs rules.md names (plus plain inflections).
 V5_PHRASAL = ["spin up", "spins up", "spun up", "spinning up", "reach out", "reaches out",
     "reached out", "reaching out", "dive into", "dives into", "dived into", "diving into",
     "kick off", "kicks off", "kicked off", "kicking off", "roll out", "rolls out",
@@ -82,13 +158,13 @@ V5_PHRASAL = ["spin up", "spins up", "spun up", "spinning up", "reach out", "rea
 BE = r"(?:am|is|are|was|were|be|been|being)"
 PP_IRREG = r"(?:done|made|sent|read|built|kept|held|set|put|run|written|shown|given|taken|found|got|gotten|seen|known|thrown|drawn)"
 
-# V1 — a form of "be" plus a word that ends in "ed" is not enough to make a passive. Two
+# V1: a form of "be" plus a word that ends in "ed" is not enough to make a passive. Two
 # classes of false positive are excluded here: words that only look like participles ("the
 # light is red"), and participles that work as a plain adjective after "be" ("the flag is
 # enabled" states a condition, it does not report an action). A named actor overrides the
 # list, because "the value is fixed by the migration" is a real passive.
 ED_NOT_PASSIVE = {
-    # not participles at all — nouns and adjectives that happen to end in "ed"
+    # not participles at all: nouns and adjectives that happen to end in "ed"
     "red", "bed", "wed", "fed", "led", "shed", "sled", "bred", "sacred", "hundred",
     "naked", "wicked", "aged", "indeed", "need", "seed", "feed", "deed", "speed",
     "breed", "greed", "creed", "embed", "united",
@@ -100,14 +176,15 @@ ED_NOT_PASSIVE = {
     "deprecated", "expected", "supported", "unchanged", "unused",
 }
 
-# V4 — same problem in the other direction. A form of "be" plus a word that ends in "ing"
-# is a progressive verb only when the word is a verb. "There is nothing here" and "the
-# file is missing" are a pronoun and an adjective.
+# V4: same problem in the other direction. A form of "be" plus a word that ends in "ing"
+# is a progressive verb only when the word is a verb. "There is nothing here", "the file
+# is missing", and "the text is marketing" are a pronoun, an adjective, and a noun.
 ING_NOT_VERB = {
     # nouns and pronouns that end in "ing"
     "nothing", "something", "anything", "everything", "thing", "morning", "evening",
     "spring", "string", "ceiling", "king", "ring", "wing", "sibling", "offspring",
-    "during", "sterling",
+    "during", "sterling", "marketing", "meeting", "warning", "setting", "heading",
+    "wording", "spelling", "ending", "opening", "feeling",
     # participles that read as a plain adjective after a form of "be"
     "missing", "interesting", "exciting", "willing", "pending", "outstanding",
     "confusing", "misleading", "surprising", "promising", "existing", "remaining",
@@ -118,14 +195,20 @@ ING_NOT_VERB = {
 V1_CANDIDATE = re.compile(rf"\b{BE}\s+(\w+ed|{PP_IRREG})\b(\s+by\b)?", re.I)
 V4_CANDIDATE = re.compile(rf"\b{BE}\s+(\w+ing)\b", re.I)
 
-# S3 — a fixed list of actual contracted forms, not a generic "'s" suffix (which would
+# S3: a fixed list of actual contracted forms, not a generic "'s" suffix (which would
 # also match a plain possessive like "the rule's scope" and false-positive).
 CONTRACTIONS = r"\b(?:don't|doesn't|didn't|isn't|aren't|wasn't|weren't|can't|won't|wouldn't|" \
     r"couldn't|shouldn't|it's|that's|there's|here's|what's|who's|let's|" \
     r"[Ii]'m|you're|we're|they're|[Ii]'ve|you've|we've|they've|" \
     r"[Ii]'ll|you'll|we'll|they'll|he'll|she'll|it'll|" \
     r"[Ii]'d|you'd|we'd|they'd|he'd|she'd|it'd|he's|she's)\b"
-CONTRACTIONS_RE = re.compile(CONTRACTIONS.replace("'", "['’]"), re.I)
+CONTRACTIONS_RE = re.compile(CONTRACTIONS, re.I)
+
+# Abbreviations that end in a period but do not end a sentence.
+ABBREVS = {"e.g", "i.e", "vs", "etc", "no", "mr", "mrs", "ms", "dr", "st", "approx", "cf",
+           "fig", "figs", "eq", "sec", "ch", "vol", "u.s", "a.m", "p.m", "min", "max"}
+
+CODE_MARK = "`…`"
 
 
 def _blank_but_keep_lines(m):
@@ -133,29 +216,32 @@ def _blank_but_keep_lines(m):
     return "\n" * m.group(0).count("\n")
 
 
-def strip_code(t):
-    """Erase fenced blocks and inline code spans, one line number for one line."""
+def mask(text):
+    """Erase everything that is not prose, one line number for one line.
+
+    Fenced blocks, frontmatter, URLs, link targets, and callout markers are erased. An
+    inline code span becomes CODE_MARK so a sentence that starts with a code span still
+    starts a sentence. The `>` blockquote prefix is erased and the quoted prose kept."""
+    t = text.replace("’", "'").replace("‘", "'")
+    t = t.replace("“", '"').replace("”", '"')
+    t = re.sub(r"\A---\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", _blank_but_keep_lines, t, flags=re.S)
     t = re.sub(r"```.*?```", _blank_but_keep_lines, t, flags=re.S)
-    t = re.sub(r"`[^`]*`", _blank_but_keep_lines, t)
+    t = re.sub(r"`[^`]*`", lambda m: CODE_MARK + "\n" * m.group(0).count("\n"), t)
+    t = re.sub(r"\]\([^)\n]*\)", "]", t)
+    t = re.sub(r"https?://[^\s)>\]]+", "", t)
+    t = re.sub(r"^([ \t]*)>[ \t]?", r"\1", t, flags=re.M)
+    t = re.sub(r"^[ \t]*\[![A-Za-z]+\][ \t]*", "", t, flags=re.M)
     return t
-
-
-def strip_frontmatter(t):
-    """Blank a leading YAML frontmatter block — SKILL.md metadata, not prose."""
-    m = re.match(r"^---\r?\n.*?\r?\n---\r?\n", t, flags=re.S)
-    return _blank_but_keep_lines(m) + t[m.end():] if m else t
 
 
 def prose_lines(text):
     """(line number, text) pairs for the prose lines only, 1-based.
 
-    Markdown table rows and blockquotes are dropped, not blanked: a dropped row must not
-    split the paragraph around it."""
-    t = strip_frontmatter(strip_code(text))
+    Markdown table rows are dropped, not blanked: a dropped row must not split the
+    paragraph around it."""
     out = []
-    for i, line in enumerate(t.split("\n"), start=1):
-        s = line.strip()
-        if "|" in s or s.startswith(">"):
+    for i, line in enumerate(mask(text).split("\n"), start=1):
+        if "|" in line:
             continue
         out.append((i, line))
     return out
@@ -206,7 +292,7 @@ def _unwrap(block):
     return " ".join(parts), marks
 
 
-SENTENCE_BREAK = r"(?<=[.!?:])\*{0,2}\s+(?=[A-Z0-9\"'\-*])"
+SENTENCE_BREAK = re.compile(r"(?<=[.!?:])\*{0,2}\s+(?=[A-Z0-9\"'\-*`(\[])")
 
 
 def _line_at(marks, offset):
@@ -219,15 +305,22 @@ def _line_at(marks, offset):
     return lineno
 
 
+def _ends_with_abbrev(seg):
+    tok = re.search(r"([\w.]+)\.$", seg.rstrip())
+    return bool(tok) and tok.group(1).lower().rstrip(".") in ABBREVS
+
+
 def _split_sentences(flat, marks):
     """(line number, sentence) pairs for one block."""
     out, start = [], 0
-    for m in list(re.finditer(SENTENCE_BREAK, flat)) + [None]:
+    for m in list(SENTENCE_BREAK.finditer(flat)) + [None]:
         end = m.start() if m else len(flat)
+        if m and _ends_with_abbrev(flat[start:end]):
+            continue
         seg = flat[start:end]
         lead = len(seg) - len(seg.lstrip())
         seg = seg.strip()
-        if seg:
+        if seg and wc(seg):
             out.append((_line_at(marks, start + lead), seg))
         start = m.end() if m else len(flat)
     return out
@@ -244,16 +337,28 @@ def sentences(text):
 
 
 def wc(s):
-    return len([w for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-/]*", s)])
+    return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-/]*", s))
 
 
-def count_ci(text, phrases):
-    n = 0; hits = []
+def _spans(text, phrases):
+    """(start, end, phrase) for every case-insensitive whole-word match of any phrase."""
+    out = []
     low = text.lower()
     for ph in phrases:
         for m in re.finditer(r"(?<![a-z])" + re.escape(ph) + r"(?![a-z])", low):
-            n += 1; hits.append(ph)
-    return n, hits
+            out.append((m.start(), m.end(), ph))
+    return out
+
+
+def _inside_any(span, skip_spans):
+    return any(a <= span[0] and span[1] <= b for a, b in skip_spans)
+
+
+def count_ci(text, phrases, skip=()):
+    """Count phrase matches, minus those that sit inside a match of a skip pattern."""
+    skip_spans = [(m.start(), m.end()) for pat in skip for m in pat.finditer(text)]
+    hits = [ph for s, e, ph in _spans(text, phrases) if not _inside_any((s, e), skip_spans)]
+    return len(hits), hits
 
 
 def count_v1(text):
@@ -271,14 +376,27 @@ def count_v4(text):
     return sum(1 for m in V4_CANDIDATE.finditer(text) if m.group(1).lower() not in ING_NOT_VERB)
 
 
+def count_v2(text):
+    """Named verb phrases, plus light verb + "___tion of" where the light verb is not
+    already one of the named phrases (so "perform a validation of" counts once)."""
+    phrase_spans = [(m.start(), m.end()) for m in V2_VERB_PHRASES.finditer(text)]
+    n = len(phrase_spans)
+    for m in V2_TION_OF.finditer(text):
+        if not any(a <= m.start() < b for a, b in phrase_spans):
+            n += 1
+    return n
+
+
 def lint(text, mode="flavored"):
     sents = sentences(text)
-    words = sum(wc(s) for _, s in sents) or 1
+    words = sum(wc(s) for _, s in sents)
+    short = words < 50
 
-    # S2 — rules.md caps instructions at 20 words and descriptive sentences at 25; a
-    # script can't tell the two apart, so strict mode (procedures, error messages: mostly
+    # S2: rules.md caps instructions at 20 words and descriptive sentences at 25. A
+    # script cannot tell the two apart, so strict mode (procedures, error messages: mostly
     # instructions) uses the 20-word cap and flavored (mostly descriptive prose) uses 25.
     cap = 20 if mode == "strict" else 25
+    w2_words = W2_WORDS + (W2_FLAVORED_ONLY if mode == "flavored" else [])
 
     v = {k: 0 for k in RULE_LABELS}
     evidence, w4h, w5h, longs = [], [], [], []
@@ -295,15 +413,14 @@ def lint(text, mode="flavored"):
             longs.append(n)
             hit("S2", 1, lineno, s)
         hit("P1", s.count(";"), lineno, s)
-        hit("P2", s.count("—"), lineno, s)  # em dash only — P2 does not ban the en dash
+        hit("P2", s.count("—"), lineno, s)  # em dash only. P2 does not ban the en dash.
         hit("S3", len(CONTRACTIONS_RE.findall(s)), lineno, s)
         hit("V1", count_v1(s), lineno, s)
         hit("V4", count_v4(s), lineno, s)
-        hit("V2", len(re.findall(V2_VERB_PHRASES, s, re.I)) + len(re.findall(V2_TION_OF, s, re.I)),
-            lineno, s)
+        hit("V2", count_v2(s), lineno, s)
         hit("V5", count_ci(s, V5_PHRASAL)[0], lineno, s)
-        hit("W2", count_ci(s, W2_WORDS)[0], lineno, s)
-        c4, h4 = count_ci(s, W4_MARKETING); w4h += h4
+        hit("W2", count_ci(s, w2_words, W2_SKIP)[0], lineno, s)
+        c4, h4 = count_ci(s, W4_MARKETING, W4_SKIP); w4h += h4
         hit("W4", c4, lineno, s)
         c5, h5 = count_ci(s, W5_FILLER); w5h += h5
         hit("W5", c5, lineno, s)
@@ -317,45 +434,82 @@ def lint(text, mode="flavored"):
     return {
         "mode": mode,
         "words": words, "sentences": len(sents),
+        "short_sample": short,
         "violations": v, "rule_labels": RULE_LABELS, "not_linted": NOT_LINTED,
-        "total": total, "total_per100w": round(total * 100.0 / words, 2),
+        "total": total,
+        "total_per100w": None if short else round(total * 100.0 / words, 2),
         "banned_word_hits": v["W4"] + v["W5"],
         "longest_sentence_words": (max(longs) if longs else max((wc(s) for _, s in sents), default=0)),
         "sample_marketing": list(dict.fromkeys(w4h))[:6],
         "sample_filler": list(dict.fromkeys(w5h))[:6],
+        "notes": {k: RULE_NOTES[k] for k in RULE_NOTES if v.get(k)},
         "evidence": sorted(evidence, key=lambda e: (e["line"], e["rule"])),
     }
 
 
 def summary_line(name, r):
+    rate = "   n/a" if r["total_per100w"] is None else f"{r['total_per100w']:6.2f}"
+    flag = " short_sample" if r["short_sample"] else ""
     return (f"{name:32} words={r['words']:4d} total={r['total']:3d} "
-            f"per100w={r['total_per100w']:6.2f} banned={r['banned_word_hits']:2d} "
-            f"mode={r['mode']}")
+            f"per100w={rate} banned={r['banned_word_hits']:2d} "
+            f"mode={r['mode']}{flag}")
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
-    mode = "flavored"
-    if "--mode" in args:
-        i = args.index("--mode")
-        mode = args[i + 1] if i + 1 < len(args) else "flavored"
-        del args[i:i + 2]
-    show_evidence = "--evidence" in args
-    as_json = "--json" in args
-    files = [a for a in args if not a.startswith("--")]
-    if not files:
-        print(json.dumps(lint(sys.stdin.read(), mode), indent=2))
-        sys.exit(0)
-    exp = []
-    for f in files:
-        exp += sorted(glob.glob(f)) if any(c in f for c in "*?[") else [f]
-    for f in exp:
-        with open(f) as fh:
-            r = lint(fh.read(), mode)
-        if as_json:
+def expand_paths(paths):
+    """Globs expand, directories yield their .md files recursively, plain paths pass."""
+    out = []
+    for p in paths:
+        if any(c in p for c in "*?["):
+            out += sorted(glob.glob(p, recursive=True))
+        elif os.path.isdir(p):
+            out += sorted(glob.glob(os.path.join(p, "**", "*.md"), recursive=True))
+        else:
+            out.append(p)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="ste-lint.py",
+        description="Deterministic anti-slop scorer for snitch-docwriter: violations per 100 "
+                    "words, keyed by rules.md rule ID. With no path, reads stdin and prints JSON.",
+        epilog="Exit status 2 means an input could not be read.")
+    ap.add_argument("paths", nargs="*", metavar="PATH",
+                    help="markdown or text files, globs, or directories (.md files inside)")
+    ap.add_argument("--mode", choices=("strict", "flavored"), default="flavored",
+                    help="strict: 20-word cap on every sentence, whilst/amongst not counted "
+                         "(default: flavored)")
+    ap.add_argument("--evidence", action="store_true",
+                    help="print file:line, rule ID, and sentence for every hit")
+    ap.add_argument("--json", action="store_true", dest="as_json",
+                    help="print full JSON per file instead of the table")
+    args = ap.parse_args(argv)
+
+    if not args.paths:
+        print(json.dumps(lint(sys.stdin.read(), args.mode), indent=2))
+        return 0
+
+    rc = 0
+    for f in expand_paths(args.paths):
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError as exc:
+            print(f"ste-lint: cannot read {f}: {exc.strerror or exc}", file=sys.stderr)
+            rc = 2
+            continue
+        r = lint(text, args.mode)
+        if args.as_json:
             print(json.dumps({"file": f, **r}, indent=2))
             continue
         print(summary_line(os.path.basename(f), r))
-        if show_evidence:
+        if args.evidence:
             for e in r["evidence"]:
                 print(f"  {f}:{e['line']}  {RULE_LABELS[e['rule']]}  {e['sentence']}")
+            for rule, note in r["notes"].items():
+                print(f"  note {rule}: {note}")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

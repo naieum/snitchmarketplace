@@ -1,20 +1,20 @@
 # White-Label Configuration
 
-When `snitch-security.config.md` contains a `tool-name` field, override branding in all output.
+When `snitch-security.config.md` contains a `tool_name` field, override branding in all output.
 
 ## Config Fields
 
 | Field | Default | Effect |
 |-------|---------|--------|
-| `tool-name` | Snitch | Replaces "Snitch" in all output text |
-| `report-title` | Security Audit Report | Report header |
-| `footer-text` | Scanned by Snitch | Report footer |
+| `tool_name` | Snitch | Replaces "Snitch" in all output text |
+| `report_title` | Security Audit Report | Report header |
+| `footer_text` | Scanned by Snitch | Report footer |
 
 ## What Gets Overridden
 
 - Report title header
 - Report footer line
-- Scan progress messages (e.g., "[tool-name]: scanning...")
+- Scan progress messages (e.g., "[tool_name]: scanning...")
 - Post-scan "Done" message
 - SARIF tool.driver.name field
 

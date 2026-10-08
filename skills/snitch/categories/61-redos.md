@@ -46,6 +46,7 @@
 - **Low**: pattern flagged heuristically, source un-traceable, or the engine is linear (RE2/Go/Rust) — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/validators/**`, `**/middleware/**`, `**/parsers/**`
 - `**/schema*.ts`, `**/validate*.ts`
 - Route handlers that accept free-form text or URLs

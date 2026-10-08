@@ -50,6 +50,7 @@
 - Low: cannot determine whether the code is client-shipped or whether the cached data is sensitive → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/redis*.ts`, `**/cache*.ts`
 - `lib/redis.ts`, `lib/cache.ts`
 - `.env*`

@@ -8,7 +8,7 @@ never writes files. Same input + same mode = byte-identical output.
 Usage:
     python3 scripts/copy-lint.py [--mode strict|flavored] [--json] [--max-score N.N] [FILE | -]
 
-Exit status: 0 normally; 1 only when --max-score is given and exceeded.
+Exit status: 0 normally; 1 for a failed --max-score check; 2 for input errors.
 Python 3 stdlib only. All heuristics (sentence split, passive voice, proper-noun
 detection) are documented next to their implementation.
 """
@@ -106,7 +106,8 @@ VAGUE_ADJECTIVES = re.compile(
 )
 
 SUPERLATIVE = re.compile(
-    r"\b(?:the\s+(?:best|fastest|easiest|cheapest|only)|#1|number\s+one|leading)\s+\w+",
+    r"(?:\bthe\s+(?:best|fastest|easiest|cheapest|only)\s+\w+|"
+    r"(?<!\w)#1\s+\w+|\bnumber\s+one\s+\w+|\bleading\s+\w+)",
     re.I,
 )
 
@@ -134,6 +135,7 @@ def mask(text):
         return re.sub(r"[^\n]", " ", m.group(0))
 
     # YAML frontmatter at start of file
+    text = text.replace("’", "'")  # same length: preserve evidence offsets
     text = re.sub(r"\A---\n.*?\n---[ \t]*\n", blank, text, flags=re.S)
     # Fenced code blocks (covers audit_metadata yaml blocks)
     text = re.sub(r"^```.*?^```[ \t]*$", blank, text, flags=re.S | re.M)
@@ -148,7 +150,8 @@ def mask(text):
     text = re.sub(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]", blank, text, flags=re.M)
     text = re.sub(r"^[ \t]*>[ \t]?", blank, text, flags=re.M)
     text = text.replace("|", " ")
-    text = re.sub(r"[*_]{1,3}(?=\S)|(?<=\S)[*_]{1,3}", " ", text)
+    text = re.sub(r"[*_]{1,3}(?=\S)|(?<=\S)[*_]{1,3}",
+                  lambda m: " " * len(m.group(0)), text)
     # Horizontal rules / table separators
     text = re.sub(r"^[ \t]*[-:=]{3,}[ \t]*$", blank, text, flags=re.M)
     return text
@@ -229,7 +232,7 @@ def run(text, mode):
         if n > w1_cap:
             rules["W1"].add(s_start, s_start, s_end)
         if sent.count(";") >= 2 or (
-            sent.count(",") >= 3 and COORDINATORS.search(sent)
+            sent.count(",") >= 3 and re.search(r",\s*(?:and|but|or|nor|yet|so)\b", sent, re.I)
         ):
             rules["W2"].add(s_start, s_start, s_end)
         if len(HEDGES.findall(sent)) >= 2:
@@ -269,7 +272,10 @@ def run(text, mode):
         for m in matches[allowed:]:
             rule.add(m.start(), m.start(), m.end())
 
-    passive_matches = list(PASSIVE.finditer(masked))
+    # Short adjectival stoplist; other ambiguous participles still need adjudication.
+    adjectives = {"excited", "tired", "interested", "worried"}
+    passive_matches = [m for m in PASSIVE.finditer(masked)
+                       if m.group(0).split()[-1].lower() not in adjectives]
     budget_hits(rules["W3"], passive_matches, 1.0 if strict else 2.0)
 
     if strict:
@@ -304,40 +310,17 @@ def run(text, mode):
     for m in ROUND_SOCIAL_PROOF.finditer(masked):
         rules["W14"].add(m.start(), m.start(), m.end())
 
-    # W9: superlative with no digit / proper noun within 50 words either side.
-    # Proper-noun heuristic: capitalized token whose predecessor does not end a
-    # sentence (approximates "capitalized mid-sentence").
+    # W9: all matches need substantiation review. Nearby names or numbers do
+    # not prove a claim; technical uses such as "the leading edge" can be dismissed.
     for m in SUPERLATIVE.finditer(masked):
-        w_before = list(WORD.finditer(masked, 0, m.start()))[-50:]
-        w_after = list(WORD.finditer(masked, m.end()))[:50]
-        window = w_before + w_after
-        proven = False
-        prev_end = None
-        for wm in window:
-            tok = wm.group(0)
-            if any(c.isdigit() for c in tok):
-                proven = True
-                break
-            gap = masked[prev_end: wm.start()] if prev_end is not None else "."
-            sentence_initial = bool(re.search(r"[.!?\n]", gap))
-            if (
-                tok[0].isupper()
-                and len(tok) > 2
-                and tok[1:].islower()
-                and not sentence_initial
-            ):
-                proven = True
-                break
-            prev_end = wm.end()
-        if not proven:
-            rules["W9"].add(m.start(), m.start(), m.end())
+        rules["W9"].add(m.start(), m.start(), m.end())
 
     # --- assemble ---
     for rule in rules.values():
         rule.hits.sort(key=lambda h: h[0])
 
     total = sum(len(r.hits) * r.weight for r in rules.values())
-    score = round(total / n_words * 100, 1) if n_words else 0.0
+    score = round(total / n_words * 100, 1) if n_words >= 50 else None
     return rules, n_words, len(spans), total, score
 
 
@@ -349,11 +332,15 @@ def main():
     ap.add_argument("--max-score", type=float, default=None)
     args = ap.parse_args()
 
-    if args.path == "-":
-        text = sys.stdin.read()
-    else:
-        with open(args.path, encoding="utf-8") as fh:
-            text = fh.read()
+    try:
+        if args.path == "-":
+            text = sys.stdin.read()
+        else:
+            with open(args.path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+    except (OSError, UnicodeError) as exc:
+        print(f"copy-lint: cannot read input: {exc}", file=sys.stderr)
+        return 2
 
     rules, n_words, n_sents, total, score = run(text, args.mode)
 
@@ -362,6 +349,7 @@ def main():
             "mode": args.mode,
             "words": n_words,
             "sentences": n_sents,
+            "short_sample": n_words < 50,
             "violations_per_100_words": score,
             "weighted_total": round(total, 1),
             "rules": {
@@ -387,14 +375,17 @@ def main():
             print(f"  {r.rid:<4} {r.name:<24} x{len(r.hits)}  (weight {r.weight})")
             for off, a, b in r.hits[:MAX_EXAMPLES]:
                 print(f"       L{line_of(text, off)}: {excerpt(text, a, b)}")
-        print(
-            f"score: {score} violations per 100 words "
-            f"(weighted {round(total, 1)} over {n_words} words)"
-        )
+        if n_words < 50:
+            print(f"short_sample: true; rate: n/a (weighted {round(total, 1)}; n={n_words})")
+        else:
+            print(f"score: {score} violations per 100 words "
+                  f"(weighted {round(total, 1)} over {n_words} words)")
 
-    if args.max_score is not None and score > args.max_score:
-        sys.exit(1)
+    if args.max_score is not None:
+        if (score is not None and score > args.max_score) or (score is None and total > 0):
+            return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

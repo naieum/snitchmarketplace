@@ -18,7 +18,7 @@ framework auto-protections aren't flagged as bugs.
 | `JSON.parse`→deep-merge, `Object.assign` of req body, `lodash.merge` | prototype pollution | 62 |
 | `yaml.load` (unsafe), `node-serialize`/`unserialize` | insecure deserialization | 65 |
 | `new RegExp(userInput)` / catastrophic patterns | ReDoS | 61 |
-| outbound `fetch`/`axios`/`http.get` to a constructed URL | SSRF / cloud-metadata | 05 / 64 |
+| outbound `fetch`/`axios`/`http.get` to a constructed URL | SSRF / cloud-metadata | 05 |
 
 ## Framework auto-protections (do NOT flag these)
 

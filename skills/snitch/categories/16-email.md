@@ -52,6 +52,7 @@
 - **Low**: Send call takes variables whose source is un-traceable within the audited files — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/email*.ts`, `**/send*.ts`, `**/mail*.ts`
 - `pages/api/*mail*`, `app/api/*mail*`
 - `lib/email*.ts`, `.env*`

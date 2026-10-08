@@ -29,26 +29,37 @@ Rule IDs (W/V/S/P/T) are what audit findings cite.
   | among | amongst |
   | full | comprehensive |
 
+  W2 applies to the verb or adverb sense of each word. A noun or an adjective that shares
+  the spelling is not a hit: `the leverage ratio`, `the beginning of the file`, `a
+  concerning trend`. A term of art is not a hit either: `acquire the lock`. The table
+  covers en-GB inflections (`utilise`) as well as en-US ones. `whilst` and `amongst` are a
+  flavored-mode preference only, because en-GB prose uses both and strict mode follows the
+  requested dialect (W6).
 - **W3: one meaning per word.** `fall` means to move down, not to decrease. `test` is a
   noun or a verb in one document, not both.
 - **W4: no marketing adjectives.** Reject promotional use in both modes, after adjudication: `seamless`, `robust`,
   `powerful`, `cutting-edge`, `effortless`, `world-class`, `next-generation`,
   `revolutionary`, `blazing`, `lightning-fast`, `elegant`, `delightful`, `turnkey`,
   `best-in-class`, `state-of-the-art`, `game-changing`, `first-class`, `battle-tested`,
-  `enterprise-grade`, `supercharge`, `unlock`, `unleash`, `empower`.
+  `enterprise-grade`, `supercharge`, `unlock`, `unleash`, `empower`. A literal or
+  technical sense is not promotional use: `unlock the device`, `robust regression`,
+  `first-class functions`. The linter skips the common literal forms and flags the rest as
+  candidates.
 - **W5: no filler frames.** Remove unnecessary framing in both modes, preserving meaning: `it is important to note`,
   `it should be noted`, `it is worth noting`, `please note that`, `due to the fact that`,
   `in the event that`, `a variety of`, `aforementioned`, `henceforth`, `therein`.
-- **W6: consistent spelling.** Follow the user's dialect or established project style;
-  use American spelling only when neither specifies one. Preserve literal commands.
+- **W6: consistent spelling.** Follow the user's dialect or established project style.
+  Use American spelling only when neither specifies one. Preserve literal commands.
 
 ## VERBS
 
 - **V1: active voice.** `The parser reads the file`, not `the file is read by the
   parser`. Passive is acceptable only when the actor is unknown or irrelevant.
 - **V2: a verb for an action.** `Analyze the log`, not `perform an analysis of the log`.
-  Nominalizations (`perform`/`conduct`/`carry out`/`make use of` + noun, `___tion of`)
-  hide the action.
+  Nominalizations hide the action: `perform`/`conduct`/`carry out`/`make use of` + noun,
+  or a light verb (`make`, `do`, `give`, `provide`, `undertake`) + `___tion of`. A plain
+  noun phrase such as `the configuration of the proxy` names a thing, not a hidden action,
+  and is not a hit.
 - **V3: remove redundant framing, preserve uncertainty.** Replace `it is important to
   note that this may help improve X` with `this may help improve X`, not `this improves X`.
   Never strengthen may/can/should into will/must or drop a safety condition.
@@ -83,20 +94,23 @@ Rule IDs (W/V/S/P/T) are what audit findings cite.
 
 ## Mode differences
 
-Both modes apply every rule above. They differ in two concrete, checkable ways:
+Both modes apply every rule above. They differ in two concrete, checkable ways, and the
+linter implements both:
 
 - **S2's cap.** Strict enforces the 20-word instruction cap on every sentence, including
   descriptive ones. Flavored allows an occasional 25-word descriptive sentence when
   splitting it would damage meaning. Count it, report it, and keep it under the mode's
   score band.
-- **W2's table.** Flavored treats it as a preference: the short word wins, but an
-  occasional longer word that reads naturally is a scored violation, not a blocker.
-  Strict prefers the substitution, except when it changes an exact term, label, dialect,
-  meaning, or necessary condition.
+- **W2's dialect words.** Flavored counts `whilst` and `amongst` as W2 hits, because the
+  short word wins when nothing else decides. Strict does not count them: strict follows
+  the requested or established dialect (W6), and en-GB prose uses both words. Every other
+  W2 word counts in both modes. Flavored treats a hit as a preference and strict prefers
+  the substitution, except when it changes an exact term, label, dialect, meaning, or
+  necessary condition.
 
-Both modes target zero substantiated W4/W5 violations; legitimate technical terms, exact
-labels, and quoted examples are not promotional use. Keep raw linter counts separate. The score bands themselves (strict ≤ 1.5/100w, flavored ≤ 2.5/100w) are in
-`SKILL.md`.
+Both modes target zero substantiated W4/W5 violations. Legitimate technical terms, exact
+labels, and quoted examples are not promotional use. Keep raw linter counts separate. The
+score bands themselves (strict ≤ 1.5/100w, flavored ≤ 2.5/100w) are in `SKILL.md`.
 
 ## Which rules the linter checks
 
@@ -107,19 +121,20 @@ good sense."
 V1 and V4 skip the look-alikes. A form of `be` plus an adjective or a noun is neither a
 passive nor a progressive: `the light is red`, `there is nothing here`, `the file is
 missing`. A named actor overrides that and counts, because `the value is fixed by the
-migration` is a real passive.
+migration` is a real passive. The output carries a one-line adjudication note for W2, W4,
+V1, and S2 whenever one of them fires.
 
 | ID | Rule | Linted |
 |---|---|---|
 | W1 | one name for one thing | no |
-| W2 | short word wins | yes |
+| W2 | short word wins | yes (verb/adverb sense; whilst/amongst in flavored only) |
 | W3 | one meaning per word | no |
-| W4 | no marketing adjectives | yes |
+| W4 | no marketing adjectives | yes (common literal senses skipped) |
 | W5 | no filler frames | yes |
 | W6 | consistent requested/project spelling | no |
 | V1 | active voice | yes |
-| V2 | a verb for an action | yes |
-| V3 | no stacked auxiliaries or hedges | no |
+| V2 | a verb for an action | yes (named phrases, light verb + `___tion of`) |
+| V3 | remove redundant framing, preserve uncertainty | no |
 | V4 | no "-ing" main verb where a simple tense works | yes |
 | V5 | no phrasal verbs where a plain verb exists | yes |
 | S1 | one instruction per sentence | no |
@@ -128,7 +143,7 @@ migration` is a real passive.
 | S4 | use articles | no |
 | S5 | condition before command | no |
 | P1 | no semicolons | yes |
-| P2 | no em dashes | yes |
+| P2 | prefer simpler punctuation | yes (em dashes counted; adjudicate each) |
 | T1 | one topic per paragraph, max six sentences | yes (length only; "one topic" is judgment) |
 | T2 | steps are a numbered vertical list | no |
 | T3 | warnings and conditions come first | no |

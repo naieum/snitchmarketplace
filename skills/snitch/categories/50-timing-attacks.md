@@ -89,6 +89,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: All secret comparisons use constant-time functions (`crypto.timingSafeEqual`, `hmac.compare_digest`, `subtle.ConstantTimeCompare`, `MessageDigest.isEqual`). Or no custom secret comparison exists (auth delegated to a provider).
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/auth*.ts`, `**/auth*.js`, `**/auth*.py`, `**/auth*.go`, `**/auth*.java`, `**/auth*.rb`
 - `**/middleware/**`, `**/verify*`, `**/validate*`
 - `**/webhook*`, `**/callback*`, `**/signature*`

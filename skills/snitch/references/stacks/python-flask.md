@@ -8,7 +8,7 @@ limiting are not included**, and the standout sink is server-side template injec
 
 | Pattern | Risk | Cat |
 |---|---|---|
-| `render_template_string(... user input ...)` | SSTI → RCE (Jinja) | 10 |
+| `render_template_string(... user input ...)` | SSTI; assess configured capabilities before claiming RCE | 10 |
 | `cursor.execute(f"... {x}")` / string-built SQL | SQL injection | 01 |
 | `subprocess(..., shell=True)` / `os.system` with input | command injection | 10 |
 | `pickle.loads` / `yaml.load` on untrusted data | insecure deserialization | 65 |
@@ -41,7 +41,7 @@ limiting are not included**, and the standout sink is server-side template injec
 
 - Flagging `{{ value }}` as XSS — Jinja auto-escapes; the sinks are `render_template_string`/
   `Markup`/`|safe` (02, 10).
-- Asserting SSTI without showing user input reaching `render_template_string` (Rule 7 trace).
+- Asserting SSTI without showing user input reaching executable template source, such as `render_template_string`, Jinja `Template(...)` or `from_string(...)` (Rule 7 trace). Fixed-template context data is not that sink.
 - Calling CSRF "missing" without confirming cookie-auth + no `CSRFProtect` (47).
 
 ---

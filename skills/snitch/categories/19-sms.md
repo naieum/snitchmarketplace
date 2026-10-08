@@ -53,6 +53,7 @@
 - Low: the phone number's source cannot be traced → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/twilio*.ts`, `**/sms*.ts`
 - `pages/api/*sms*`, `app/api/*sms*`
 - `.env*`

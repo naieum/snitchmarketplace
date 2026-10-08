@@ -1,4 +1,4 @@
-# snitch-marketing v1.17.0
+# snitch-marketing v1.18.0
 
 Why isn't your site ranking or converting? Audits your SEO, AI-search visibility, page speed, and how well the pages persuade, with evidence for every finding. |
 

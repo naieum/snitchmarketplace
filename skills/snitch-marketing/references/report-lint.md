@@ -78,7 +78,8 @@ lint:
   copy_lint:                     # the copy-mechanics pass (references/writing-system.md)
     mode: strict
     words: 0
-    violations_per_100_words: 0.0
+    short_sample: true
+    violations_per_100_words: null # rate only for 50+ words
     top_rules: []                # e.g. ["W7 ai-tell x4", "W3 passive-voice x3"]
     rewrite_passes: 0
     runner: script               # script | manual (manual when python3 unavailable)

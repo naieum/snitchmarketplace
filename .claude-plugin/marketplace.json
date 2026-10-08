@@ -10,7 +10,7 @@
       "name": "snitch",
       "source": "./skills/snitch",
       "description": "Is your AI-written code secure? Scans it for real vulnerabilities and proves each one with file and line evidence. |",
-      "version": "9.7.0",
+      "version": "9.8.0",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },
@@ -18,7 +18,7 @@
       "name": "snitch-marketing",
       "source": "./skills/snitch-marketing",
       "description": "Why isn't your site ranking or converting? Audits your SEO, AI-search visibility, page speed, and how well the pages persuade, with evidence for every finding. |",
-      "version": "1.17.0",
+      "version": "1.18.0",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },
@@ -42,7 +42,7 @@
       "name": "snitch-ux",
       "source": "./skills/snitch-ux",
       "description": "Will people actually use this screen? Reviews your interface and its on-screen copy for clarity and honest persuasion.",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },
@@ -58,7 +58,7 @@
       "name": "snitch-docwriter",
       "source": "./skills/snitch-docwriter",
       "description": "Are your technical docs hard to follow? Rewrites them in plain English without changing meaning; a linter flags wording to inspect. |",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },
@@ -82,7 +82,7 @@
       "name": "snitch-blueprint",
       "source": "./skills/snitch-blueprint",
       "description": "Not sure what to build, or what to charge for it? Decides your audience, pages, price, and build order before you write code, or partway through a build nobody made those calls on. Ask it to plan the build too: it finds the risky parts, picks the best option for each, and says how you'll prove it works.",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },

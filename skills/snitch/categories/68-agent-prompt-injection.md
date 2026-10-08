@@ -15,6 +15,16 @@ Category 15 (AI API Security) covers the LLM-API boundary (keys, output handling
 - Any path where a message-role=`system` or `assistant` string is constructed by concatenating untrusted content
 
 ### What to Search For
+
+| SDK / framework | Content search candidates |
+|---|---|
+| Vercel AI SDK | `tool(`, `tools:`, `maxSteps` (older versions), `stopWhen`, `stepCountIs` |
+| LangGraph / LangChain | `createReactAgent` (older), `createAgent`, `AgentExecutor`, `@tool` |
+| Agent SDKs | `allowed_tools`, `tools`, agent runner loops |
+| MCP clients | `callTool`, `call_tool`, `tools/call`, client session calls |
+
+Names and option changes depend on the installed SDK version; absence of one spelling is not proof of a missing control. Checked 2026-10-06: [AI SDK loop control](https://ai-sdk.dev/docs/agents/loop-control), [LangChain agents](https://docs.langchain.com/oss/javascript/langchain/agents) (unversioned current documentation; inspect project locks for runtime versions).
+
 - RAG chunks inserted into a system or assistant prompt with no fence, marker, or instruction to treat them as data
 - Tool outputs (shell, HTTP, SQL, file read) returned to the model as raw strings without a "this is data, not instructions" preamble
 - Emails, PDFs, PRs, Jira tickets, Slack messages, web pages, or user-uploaded files being summarized by the model
@@ -69,6 +79,7 @@ make a Finding Critical; distinguish unauthorized communication from destructive
 protected-data disclosure and state the preconditions.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/agents/**`, `**/tools/**`, `**/rag/**`, `**/retrieval/**`
 - Agent loop / executor code (anywhere that iterates `while more_tool_calls`)
 - Prompt template files (`*.prompt.md`, `*.mustache`, `*.hbs`, system-prompt string constants)

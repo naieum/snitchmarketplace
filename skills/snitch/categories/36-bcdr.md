@@ -73,6 +73,7 @@ the attacker can write to. Say which, at file:line, or keep it at Medium.
 - **Low**: cannot determine whether the deployment target provides probes/backups/failover externally, or whether the app is actually production-deployed — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/server*.{ts,js}`, `**/app*.{ts,js}`, `**/index*.{ts,js}` (entry points)
 - `**/health*.{ts,js}`, `**/ready*.{ts,js}`
 - `**/*.tf`, `**/docker-compose*.yml`, `**/k8s/**/*.yml`

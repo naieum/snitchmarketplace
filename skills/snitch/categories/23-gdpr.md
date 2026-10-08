@@ -18,6 +18,8 @@
 
 ### Actually Vulnerable
 
+These are candidate compliance gaps, not legal determinations. Confirm applicability and relevant exceptions with supplied policy evidence; unknown applicability is Low confidence + `needs human verification`. Severity headings below are triage defaults, not automatic CVSS ratings. For an applicable erasure request where deactivation retains identifiable data, use High for the supported privacy gap; do not assign Critical or invent an exploitation-based CVSS score from the article reference alone. A scoped erasure Pass cannot certify legal compliance.
+
 #### Critical
 - **Consent-dependent** processing with no consent check (Art 6(1)(a)). This is narrow on purpose:
   Art 6 offers six lawful bases, and contract (6(1)(b)) and legitimate interest (6(1)(f)) cover
@@ -32,7 +34,7 @@
   - Function names: `deleteUser`, `removeAccount`, `eraseUser`, `forgetMe`, `purgeData`, `destroyAccount`, `closeAccount`, `deactivateAccount`
   - Combined with: `user`, `account`, `profile`, `data`, `personal`, `member`, `customer`
   - API paths: `/delete`, `/remove`, `/erase`, `/account/close`, `/me/delete`, `/privacy/delete`
-  - If ANY deletion mechanism exists (regardless of naming), it satisfies Art 17
+  - A name is only a candidate: inspect the implementation for actual personal-data removal or irreversible anonymization across the declared stores. Deactivation/soft deletion that preserves identifiable data is not erasure. Record any retained data, exception and evidence; code alone cannot certify legal compliance.
 - No data export/portability capability (Art 20 - Right to Data Portability). Search broadly for ANY of these patterns:
   - Route/endpoint names: `export`, `download`, `portability`, `extract`, `dump`, `backup`, `archive`
   - Function names: `exportData`, `downloadData`, `getUserData`, `getMyData`, `extractData`, `generateReport`, `downloadProfile`
@@ -56,7 +58,7 @@
 - Account signup, order processing, or security logging with no consent gate — contract and
   legitimate interest are lawful bases; absence of the word "consent" is not a finding
 - Consent verification before data collection
-- Any working data deletion mechanism, regardless of naming convention
+- Verified personal-data erasure or irreversible anonymization covering the scoped stores, with any retention exception evidenced; naming is irrelevant
 - Any working data export/download mechanism, regardless of naming convention
 - Anonymized or pseudonymized data for analytics
 - Proper data retention with automated cleanup

@@ -5,7 +5,7 @@ license: MIT with Commons Clause
 compatibility: Standalone skill — runs in any AI coding tool that loads Agent Skills (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, and 60+ more), on the user's own model, no server. Exports markdown, JSON, CSV, and (with python3) HTML. Optional Playwright MCP for crawl-mode screenshots.
 metadata:
   author: Snitch
-  version: 1.17.0
+  version: 1.18.0
   homepage: https://snitchplugin.com
 ---
 

@@ -24,7 +24,7 @@ Last resort: GitHub Issues via `gh` CLI, only when `gh auth status` already succ
 |-------|-------|
 | Title | `[SEVERITY] Finding title -- file.ts:47` |
 | Description | Severity, CWE, OWASP, evidence (redacted), risk, fix |
-| Labels | From `snitch-security.config.md` ticketing-labels + severity tag |
+| Labels | From `snitch-security.config.md` ticketing_labels + severity tag |
 | Priority | P1->Urgent, P2->High, P3->Medium, P4->Low |
 
 ## Import File Format (findings-tickets.json)
@@ -43,7 +43,7 @@ Last resort: GitHub Issues via `gh` CLI, only when `gh auth status` already succ
 ## Config (snitch-security.config.md)
 
 ```
-ticketing-system: jira | linear | github | gitlab
-ticketing-project: SEC
-ticketing-labels: security, snitch
+ticketing_system: jira | linear | github | gitlab
+ticketing_project: SEC
+ticketing_labels: [security, snitch]
 ```

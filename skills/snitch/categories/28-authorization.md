@@ -189,6 +189,7 @@ for Unusual or Exceptional Conditions) live here.
   version — tag `needs human verification` and say which version you looked for
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/api/**/*.ts`, `**/routes/**/*.ts`
 - `**/middleware/**/*.ts`
 - `**/actions/**/*.ts`, `**/server/**/*.ts`

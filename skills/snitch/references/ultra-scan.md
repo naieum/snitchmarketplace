@@ -6,7 +6,7 @@ Ultra runs only when the user explicitly selects mode `ultra` (its menu entry, `
 
 ## Capability gate
 
-Use Ultra only when the host can spawn subagents (for example Claude Code's Task tool). If it cannot, tell the user plainly and run the selected categories sequentially instead. Never describe a scan as multi-agent-verified if no verifier subagent ran.
+Use Ultra only when the host can spawn subagents (using the host's subagent capability). If it cannot, tell the user plainly and run the selected categories sequentially instead. Never describe a scan as multi-agent-verified if no verifier subagent ran.
 
 ## Phase 1 — Fan-out scanners
 

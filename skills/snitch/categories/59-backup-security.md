@@ -115,6 +115,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: Backup script encrypts with GPG before uploading to encrypted S3 bucket with BlockPublicAccess, lifecycle rules, and cross-region replication. Credentials from secrets manager. Automated restore tests in CI.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/backup/**`, `**/backups/**`, `**/scripts/backup*`, `**/cron/**`
 - `**/Makefile` (backup targets), `**/docker-compose.yml` (backup volumes)
 - `crontab`, `**/cron.d/**`, scheduled task definitions

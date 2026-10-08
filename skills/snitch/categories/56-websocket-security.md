@@ -105,6 +105,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: Socket.io with strict CORS origin allowlist, authentication middleware in `io.use()`, message schema validation, and per-client rate limiting. Or internal-only WebSocket service not exposed to external networks.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/ws/**`, `**/websocket/**`, `**/socket/**`, `**/realtime/**`
 - `**/gateway*.ts`, `**/gateway*.py`, `**/hub*.cs`
 - Socket.io configuration files, ActionCable connection/channel files

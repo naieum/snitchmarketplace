@@ -1,4 +1,4 @@
-# snitch-docwriter v0.5.0
+# snitch-docwriter v0.6.0
 
 Are your technical docs hard to follow? Rewrites them in plain English without changing meaning; a linter flags wording to inspect. |
 

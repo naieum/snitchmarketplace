@@ -1,4 +1,4 @@
-# Snitch: UX — config
+# Snitch: ux config
 
 Edit this file to tune the review behavior. The skill reads it at Step 0, before it enumerates
 the surface list.
@@ -44,7 +44,7 @@ Valid values: `both` (default), `clarity` (clarity pass only — use when the br
 understandable," or when persuasion moves are out of scope for the team), `persuasion` (assumes the
 clarity pass already happened; rarely the right choice on a first review).
 
-**This key never disables the ethics gate.** `references/ethics-gate.md` (Workflow Step 1,
+**This key never disables the ethics gate.** `references/ethics-gate.md` (Step 1,
 move 4) runs at every value of `lenses`, including `clarity`. The gate is not a persuasion technique — it is the
 check that decides whether persuasion techniques may be used at all, so restricting the lenses
 narrows what gets *optimised*, never what gets *checked*.
@@ -52,7 +52,7 @@ narrows what gets *optimised*, never what gets *checked*.
 ## writing-system
 
 How the prose-mechanics lens (`references/writing-system.md` + `scripts/copy-lint.py`) runs during
-the copy pass (Workflow Step 1, move 6).
+the copy pass (Step 1, move 6).
 
 ```
 writing-system: auto

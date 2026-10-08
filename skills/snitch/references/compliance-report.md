@@ -39,7 +39,7 @@ For each section in the template:
 2. Locate findings from those categories in the scan report
 3. Separate findings into two groups:
    - **Findings** -- Issues discovered (with severity, file path, line number, and description)
-   - **Passed Checks** -- Categories that were scanned with no issues found
+   - **Passed Checks** -- Controls with affirmative trace/test evidence in the scanned scope; absence of findings alone does not establish a Pass
 
 ### 4. Fill in Evidence Placeholders
 
@@ -59,9 +59,11 @@ Replace each `[Evidence]` placeholder with the actual data:
 ```
 
 **For status checkboxes:**
-- Mark `[x] Compliant` if all mapped categories passed with no findings
-- Mark `[x] Partially Compliant` if some findings exist but are low severity or have compensating controls
-- Mark `[x] Non-Compliant` if critical or high-severity findings remain unresolved
+Replace any template labels that imply a compliance determination with scoped evidence statuses:
+- `[x] Evidence supports the scanned control` only when the mapped applicable controls have affirmative Pass evidence.
+- `[x] Evidence gaps or findings remain` when supported gaps or findings exist.
+- `[x] Not assessed / applicability unverified` for unexamined controls or missing policy context.
+Never infer “Compliant”, “Partially Compliant” or “Non-Compliant” from finding counts or severity. An authorized assessor makes that determination. Label deficiency/material-weakness terminology below as proposed auditor classifications, not determinations made by the scan.
 
 ### 5. Add Contextual Notes
 

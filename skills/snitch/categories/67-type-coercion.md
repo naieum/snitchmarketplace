@@ -88,6 +88,7 @@ comparison, is a finding — and the same line of code flips between the two on 
 - **Low**: loose equality on values that appear internally generated or already type-validated upstream, where the coercion path could not be traced — tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/auth*.{js,ts,php,py,rb,go}`
 - `**/middleware/**`, `**/guard*.{ts,py}`, `**/verify*.{ts,py,php}`
 - Password reset, session, and token validation endpoints

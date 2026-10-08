@@ -54,6 +54,7 @@ the manifest wins and the roster is the bug.
 - SOC 2 (21)
 - PCI-DSS (22)
 - GDPR (23)
+- CCPA & SOX (53)
 
 ## `infra-supply-chain` — mode `preset:infra`
 - Dependency Vulnerabilities (27)

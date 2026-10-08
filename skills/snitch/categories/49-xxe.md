@@ -120,6 +120,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: Application does not parse XML or YAML from external sources. JSON-only APIs. Or `defusedxml` is used in Python. Or Go `encoding/xml` standard library is used (safe by default).
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 
 Parsers are usually named for the **domain** they serve, not for XML or YAML — `import`, `feed`,
 `config`, `loader`, `sync`, `webhook`. Treat the globs below as a starting set, never as scope: the

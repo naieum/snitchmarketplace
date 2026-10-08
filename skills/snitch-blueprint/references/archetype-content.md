@@ -1,74 +1,102 @@
 # Archetype: Content Site
 
-Anything consumed by reading — attention and return visits are the product, whatever form
-the writing takes (posts, docs, editions, a portfolio's case studies). The build-time trap
-is specific to this archetype: infrastructure enthusiasm (taxonomies, tag clouds, five
-content types) built for a corpus of zero posts. The blueprint inverts it: the smallest
-structure that serves the first ten pieces, and a cadence the author will actually keep.
+## The buying shape
 
-## Decisions this archetype forces (from the interview)
+Consumed by reading; attention and return visits are the product, whatever form the writing
+takes (posts, docs, editions, case studies). The trap is infrastructure built for a corpus of
+zero posts: taxonomies, tag clouds, five content types. The blueprint builds the smallest
+structure that serves the first ten pieces and a cadence the author will keep.
 
-- **The entity.** Who is speaking — a named person, a team, a brand? Everything hangs on
-  this: bylines, the about page, `author` schema, and whether AI search engines can
-  attribute the content to a credible entity at all (GEO lives or dies on entity clarity).
-  An anonymous blog is a recorded decision with a recorded cost.
-- **Pillars, then one.** 3-5 topic pillars, and the ONE the first ten pieces concentrate
-  on. Ten pieces on one pillar build topical authority; ten pieces on ten topics build
-  nothing. The other pillars are DEFERRED entries with the trigger "pillar 1 has 8-10
-  substantial pieces."
-- **The honest cadence.** The sustainable number, recorded. The build is sized to it: a
-  weekly writer needs exactly a post template and an index; a daily team needs more. Dead
-  cadence is the archetype's signature failure — a "latest posts" section showing an
-  18-month-old post is anti-marketing, so the blueprint prefers date-light design if
-  cadence confidence is low (a recorded default, not a trick).
-- **The reader's conversion action.** Newsletter signup / RSS / product referral /
-  portfolio inquiry. Decided once, present consistently, instrumented.
+## Decisions to make
 
-## Conversion action
+Emit each as a line per blueprint-doc.md, Line grammar.
 
-Default: **newsletter signup** — the only reader relationship the site owns outright.
-Capture is honest: inline after the content proves worth reading, a clear what-and-how-often
-promise, no entry-blocking modals. Portfolio variant: the inquiry email/form. Referral
-variant: the outbound click, instrumented.
+- Decision: the entity. Who speaks: a named person, a team, a brand. Bylines, the about page,
+  `author` schema and AI-search attribution hang on it. An anonymous site is a recorded
+  Decision with a recorded cost.
+- Decision: pillars, then one. 3-5 topic pillars and the one the first ten pieces concentrate
+  on. The others are Deferred with the trigger "pillar 1 has 8-10 substantial pieces".
+- Decision: the honest cadence. The sustainable number, recorded; the build is sized to it.
+  If cadence confidence is low, the Default is date-light presentation on index surfaces.
+  Rule: never remove `datePublished` or `dateModified` from markup; `dateModified` tracks the
+  last substantive edit.
+- Decision: syndication and canonical. Where pieces are republished (Medium, LinkedIn,
+  Substack, partners) and which URL is canonical. Default (default, override any time): the
+  site is canonical; copies carry `rel=canonical` or a link back and publish after the
+  original. Reason: entity and citations accrue to the owned domain.
+- Decision: newsletter platform and list portability. Can the list be exported in full with
+  consent state? Default (default, override any time): a platform with full export, and the
+  export path recorded. Reason: the list is the only reader relationship the site owns.
+- Decision: AI crawler posture. Allow or block, per crawler. Either is valid; silence is not.
+- Default (default, override any time): conversion action is newsletter signup, captured
+  inline after the content proves worth reading, with a clear what-and-how-often promise and
+  no entry-blocking modal. Reason: the owned relationship. Portfolio variant: the inquiry
+  form. Referral variant: the outbound click, instrumented.
+- Hybrids (a content site with a product, a docs site for a tool): merge per
+  blueprint-doc.md, Hybrids.
 
 ## Surface inventory and build order
 
-1. **The post/article template** — the real product. Spec: readable measure (~65-75ch),
-   strong typographic hierarchy, byline linking to the author entity, honest dates
-   (updated-on beats published-on for evergreen), code blocks / figures / pull-quotes as
-   the pillar demands, the conversion action once inline and once at the end, per-post
-   metadata + `Article`/`BlogPosting` schema wired into the template so every future post
-   inherits it for free.
-2. **Home / index** — job: a new reader knows in 5 seconds whose site, what topic, why
-   subscribe. Latest + a curated "start here" for the pillar (the corpus's front door for
-   both new readers and AI citation).
-3. **About page** — the entity page: who, credentials, why trust this voice on this
-   pillar. Second-most-visited page on small content sites; not an afterthought.
-4. **The first three pieces** — content enters the build order as numbered items exactly
-   like pages. A content site launching with zero content is a template, not a site;
-   launch-with-three is the floor.
-5. **Newsletter plumbing** — a real list, a real welcome email, the promise kept.
-6. **DEFERRED by default:** tags/categories (trigger: ~15+ pieces make browsing real),
-   search (same), comments (trigger: someone will moderate), additional content types,
-   additional pillars.
+1. Post/article template. Reason: the real product; every piece inherits it. Depends on:
+   entity, conversion action.
+2. Home/index. Reason: whose site, what topic, why subscribe. Depends on: pillar, template.
+3. About page. Reason: the entity page the reader checks before trusting the voice. Depends
+   on: entity, claim inventory.
+4. The first three pieces. Reason: a site with zero content is a template. Depends on:
+   pillar, template.
+5. Newsletter plumbing. Reason: the promise is kept from the first signup. Depends on: the
+   platform decision.
 
-## Day-one wiring (beyond build-defaults.md)
+## Per-surface specs
 
-- Full-content RSS/Atom from launch [free] — readers, aggregators, and AI crawlers all
-  consume it.
-- `Article` schema with the real `author` entity; `Person`/`Organization` schema on the
-  about page.
-- GEO defaults, since AI answers now mediate content discovery: entity-clear bylines,
-  dateModified kept honest, an `llms.txt` if the corpus warrants it, and crawlability
-  decisions recorded (allow or block AI crawlers is a *decision* in the blueprint — either
-  is valid; silence is not).
-- OG image template so every piece shares well from day one; per-piece descriptions written
-  at publish time, not backfilled.
-- Static rendering — content sites have no excuse for client-rendered articles.
+Format: Job; sections; Wiring (build-defaults.md items that apply); Failure path where there
+is an action; Done-when seeds `T-<surface>-NN`, one a refusal.
 
-## Handoffs
+- **Article template** (`article`). Job: read to the end and know who wrote it. Sections:
+  readable measure (65-75ch), typographic hierarchy, byline linking to the entity, honest
+  dates, code blocks, figures and pull quotes as the pillar demands, the conversion action
+  once inline and once at the end. Wiring: Metadata (per-post title, description, OG from
+  the template), schema.org (`Article`/`BlogPosting` with the real `author`,
+  `datePublished`, `dateModified`), static render, full-content RSS item. Done-when:
+  T-article-01 the byline links to the entity page and `author` schema matches;
+  T-article-02 `dateModified` in markup equals the last substantive edit; T-article-03 a
+  template that omits `dateModified` from markup is refused.
+- **Home/index** (`home`). Job: a new reader knows whose site, what topic, why subscribe.
+  Sections: latest, a curated "start here" for the pillar, the conversion action. Wiring:
+  Metadata, schema.org (`WebSite` plus the entity), Measurement (signup). Done-when:
+  T-home-01 "start here" lists only published pieces; T-home-02 the latest item is the actual
+  latest; T-home-03 a placeholder post or invented date is refused.
+- **About** (`about`). Job: why trust this voice on this pillar. Sections: who, credentials
+  from the claim inventory, contact. Wiring: Metadata, schema.org (`Person` or
+  `Organization` with `sameAs`). Done-when: T-about-01 the entity name matches bylines and
+  schema; T-about-02 credentials trace to the claim inventory; T-about-03 a credential absent
+  from the claim inventory is refused.
+- **Newsletter signup** (`newsletter`). Job: subscribe with a clear promise. Wiring:
+  Measurement (signup), Action-state defaults, export path recorded. Failure path: a failed
+  subscribe keeps the address, names the error at the field and offers RSS. Done-when:
+  T-newsletter-01 the welcome email sends on first signup; T-newsletter-02 the promise text
+  matches the cadence Decision; T-newsletter-03 an entry-blocking modal or pre-checked
+  consent is refused.
 
-snitch-cmo for distribution (channel playbooks for taking each piece to X/LinkedIn/Reddit/
-HN — writing is this archetype's build, distribution is cmo's job); snitch-marketing to
-grade the live site (GEO score, schema, CWV); snitch-docwriter if the pillar is technical
-documentation and the prose needs the controlled-style pass.
+## Day-one wiring
+
+Per build-defaults.md. Archetype-specific additions:
+
+- Full-content RSS/Atom from launch; readers, aggregators and AI crawlers consume it.
+- GEO defaults: entity-clear bylines, `dateModified` honest, an `llms.txt` if the corpus
+  warrants it, crawler posture recorded.
+- OG image template so every piece shares from day one; per-piece descriptions written at
+  publish time, not backfilled.
+- Static rendering for articles.
+
+## Deferred
+
+Each with reason and trigger: tags and categories (around 15 pieces make browsing real);
+search (same); comments (someone will moderate); additional content types; additional pillars
+(trigger above); new syndication channels (the canonical Decision covers them).
+
+## Hand-offs
+
+snitch-cmo for distribution (channel playbooks for X, LinkedIn, Reddit, HN; writing is this
+archetype's build, distribution is cmo's job); snitch-marketing to grade the live site (GEO
+score, schema, CWV); snitch-docwriter if the pillar is technical documentation.

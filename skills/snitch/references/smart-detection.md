@@ -1,7 +1,7 @@
 # Smart Detection Logic (mode `quick`)
 
 ## Detection Method
-1. Read `package.json` (or equivalent for other languages)
+1. Read manifests and relevant imports: `package.json`, `pyproject.toml`/requirements, `go.mod`, `Gemfile`, `pom.xml`/Gradle, `composer.json`, `*.csproj`, `Cargo.toml`. Package names alone are candidates; confirm the integrated surface.
 2. Parse dependencies and devDependencies
 3. Check for security-relevant packages
 
@@ -61,10 +61,10 @@ Found `@supabase/supabase-js` or `@supabase/ssr`:
 Found any of these (npm and PyPI names are mixed — match either) — `openai`, `@anthropic-ai/sdk` / `anthropic`, `ai`, `@ai-sdk/openai`, `@langchain/core`, `langchain`, `@google/genai` / `google-genai`, `cohere-ai` / `cohere`, `@modelcontextprotocol/sdk` / `mcp`, `@anthropic-ai/claude-agent-sdk` / `claude-agent-sdk`, `@openai/agents` / `openai-agents`, `pydantic-ai`, `llamaindex` / `llama-index` — or the superseded Google SDKs `@google/generative-ai` (npm) / `google-generativeai` (PyPI), both deprecated in favour of the `genai` packages but still worth matching:
 - Add Category 15 (AI API Security)
 
-Found `resend`, `@sendgrid/mail`, or `postmark`:
+Found email SDKs (`resend`, `@sendgrid/mail`, `postmark`, `sendgrid`, `boto3` with SES calls), Django mail, Rails ActionMailer, JavaMail or Go SMTP calls:
 - Add Category 16 (Email Services)
 
-Found `@upstash/redis`, `ioredis`, or `redis`:
+Found Redis clients (`@upstash/redis`, `ioredis`, `redis`, `redis-py`, `go-redis`, `redigo`, `jedis`, `lettuce`, `StackExchange.Redis`, PHP `predis`) or actual cache/session connections:
 - Add Category 18 (Redis/Cache Security)
 
 Found `twilio`:
@@ -73,10 +73,10 @@ Found `twilio`:
 Found `@clerk/nextjs`, `@auth0/nextjs-auth0`, or `next-auth`:
 - Add Category 14 (Auth Providers)
 
-Found `pg`, `mysql2`, `@prisma/client`, or `drizzle-orm`:
+Found database clients/ORMs (`pg`, `mysql2`, `@prisma/client`, `drizzle-orm`, `sqlalchemy`, `psycopg`, `psycopg2`, `django.db`, `gorm`, `database/sql`, `ActiveRecord`, Spring Data/JPA, Laravel Eloquent, Entity Framework, `sqlx`, `diesel`):
 - Add Category 17 (Database Security)
 
-Found `fetch`, `axios`, `got`, or `node-fetch`:
+Found HTTP clients (`axios`, `got`, `node-fetch`, `requests`, `httpx`, `aiohttp`, Go `net/http`, Ruby `Net::HTTP`/`Faraday`, Spring `WebClient`/`RestTemplate`, PHP Guzzle, .NET `HttpClient`, Rust `reqwest`) or actual outbound global `fetch(...)` calls; `fetch` is a source API, not a dependency:
 - Add Category 5 (SSRF)
 
 Found any auth package (`jsonwebtoken`, `passport`, `next-auth`, `@clerk/nextjs`, `@auth0/nextjs-auth0`, `better-auth`, `express-session`):
@@ -114,23 +114,22 @@ Found Keywords: `fips`, `fips140`, `nist`, `cipher`, `tls_min`, `openssl`:
 Found Keywords: `iso27001`, `fedramp`, `cmmc`, `govcloud`, `cui`, `nist800`, `ato`:
 - Add Category 35 (Governance Certifications)
 
-Found a lockfile plus either a direct dependency pinned to an open range (`*`, `latest`, `>=`) or an
-install hook (`preinstall` / `postinstall` / `prepare`) in the project's own manifest:
+Found missing/stale lockfiles, direct dependency open ranges (`*`, `latest`, `>=`), or a requested advisory audit:
 - Add Category 27 (Dependency Vulnerabilities)
 
 Found any auth/database/API route package (`next-auth`, `@clerk/nextjs`, `@auth0/nextjs-auth0`, `@prisma/client`, `drizzle-orm`, `express`, `fastify`):
 - Add Category 28 (Authorization & Access Control / IDOR)
 
-Found `multer`, `formidable`, `busboy`, or `@uploadthing/*`:
+Found upload handlers (`multer`, `formidable`, `busboy`, `@uploadthing/*`, Django `request.FILES`, FastAPI `UploadFile`, Rails `ActionDispatch::Http::UploadedFile`, Go `ParseMultipartForm`, Spring `MultipartFile`, Laravel `UploadedFile`, .NET `IFormFile`):
 - Add Category 29 (File Upload Security)
 
-Found any web framework (`next`, `express`, `fastify`, `koa`, `hono`) with a route reading a path or merging a request body:
+Found any web framework (`next`, `express`, `fastify`, `koa`, `hono`, `django`, `fastapi`, `flask`, `rails`, `spring`, `laravel`, `aspnet`, `axum`, `actix-web`, Go `net/http`) with a route reading a path or merging a request body:
 - Add Category 30 (Input Validation)
 
 Found `.github/workflows` directory exists:
 - Add Category 31 (CI/CD Pipeline Security)
 
-Found any web framework (`next`, `express`, `fastify`):
+Found any web framework (`next`, `express`, `fastify`, `hono`, `django`, `fastapi`, `flask`, `rails`, `spring`, `laravel`, `aspnet`, `axum`, Go `net/http`):
 - Add Category 32 (Security Headers)
 
 Found `opossum`, `cockatiel`, or patterns matching circuit breaker / retry / graceful shutdown:
@@ -262,6 +261,9 @@ findings stay precise and framework defaults aren't reported as bugs.
 | `django` (`settings.py`, `manage.py`) | `references/stacks/python-django.md` |
 | `fastapi` | `references/stacks/python-fastapi.md` |
 | `flask` | `references/stacks/python-flask.md` |
+| Java/Spring (`pom.xml`, Gradle, Spring imports) | `references/stacks/java-spring.md` |
+| PHP/Laravel (`composer.json`, `artisan`, Laravel imports) | `references/stacks/php-laravel.md` |
+| Cloudflare Workers / Hono (`wrangler.toml`, `wrangler.jsonc`, `hono`) | `references/stacks/cloudflare-workers-hono.md` |
 | Go (`go.mod`, `net/http`, `database/sql`) | `references/stacks/go.md` |
 | Rails (`Gemfile` with `rails`, `config/application.rb`, `app/controllers/`) | `references/stacks/ruby-rails.md` |
 

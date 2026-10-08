@@ -13,7 +13,7 @@ belongs exclusively to mode `ultra`. Never describe a merely-parallel scan as "v
 
 1. Group selected categories into batches of 3-5. Batch size is the invariant; the batch count is derived from it, never capped.
 2. Spawn one scanner subagent per batch. Give each subagent its batch's category guidance file(s), Rules 1-7, the finding format, and the scope rule.
-3. Each subagent runs its own Grep/Glob/Read and returns structured candidate findings (file:line, quoted evidence, Rule 7 trace, severity, CWE, confidence) plus evidenced Passes — DATA for the orchestrator, not a user-facing report.
+3. Each subagent runs its own file searches and source reads and returns structured candidate findings (file:line, quoted evidence, Rule 7 trace, severity, CWE, confidence) plus evidenced Passes — DATA for the orchestrator, not a user-facing report.
 4. Collect all batches, then proceed to merge (and to verification only in mode `ultra`).
 
 A subagent applying Rule 7 per category is the point. Do not replace it with a bare shell `grep` fan-out, which finds matches but cannot trace source-to-sink or judge context.
@@ -26,10 +26,7 @@ A subagent applying Rule 7 per category is the point. Do not replace it with a b
   `floor(N / 3)` (most), splitting N as evenly as that count allows. Both ends keep every batch inside
   3-5 for every N from 4 upward; pick within that range based on how much concurrency the host offers.
 - Worked examples: N=5 → 1 batch of 5. N=8 → 2 batches of 4. N=20 → 4 batches of 5, or up to 6
-  (4+4+3+3+3+3). A full scan (N = the manifest's active-category count, 69 at time of writing) → 14
-  batches (thirteen of 5, one of 4) up to 23 batches of 3. Recompute from the manifest rather than
-  reusing those numbers, and never collapse a full scan into a handful of batches — at N≈69 that puts
-  14+ categories in one batch.
+  (4+4+3+3+3+3). A full scan uses the manifest's active count. For N=63, use 13 batches (eleven of 5, two of 4) up to 21 batches of 3. Recompute from the manifest; never widen a batch beyond 5.
 - N=4 or 5 resolves to a single batch. That is still this path — one scanner subagent, keeping the
   category sweep out of the orchestrator's context — but nothing runs concurrently until N≥6.
 - Dispatch as many batches concurrently as the host allows, and refill each slot as a subagent returns.

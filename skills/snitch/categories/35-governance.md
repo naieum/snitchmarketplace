@@ -64,6 +64,7 @@ Covers ISO 27001 / FedRAMP / CMMC certification gaps.
 - **Low**: keyword hits only in docs, comments, or migration-plan discussion, or it cannot be determined whether the application is under a government contract or certification scope — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/admin*.{ts,js}`, `**/privileged*.{ts,js}`
 - `.env*` files with `GOV`, `FEDERAL`, `CUI` vars
 - `**/models/*.{ts,js}` for data classification

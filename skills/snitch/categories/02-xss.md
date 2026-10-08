@@ -1,50 +1,59 @@
 ## CATEGORY 2: Cross-Site Scripting (XSS)
 > Type: sink-pattern · Groups: web, quick-core · CWE: CWE-79
 
-**Data flow tracing required (SKILL.md Rule 7).** For every `innerHTML =`, `dangerouslySetInnerHTML`, Vue `v-html`, Angular `[innerHTML]`, or unescaped template substitution this category surfaces, trace the value back to its source. Literals are Passes. Server-rendered values that already passed through `DOMPurify` / a sanitizer are Passes (record the sanitizer's file:line). Values flowing from `req.*` / `params.*` / message payloads / agent output to the sink without sanitization are findings. Trusted-source attributes ("admin-only content") require the trace to confirm the admin gate, not assume it.
+**Data flow tracing required (SKILL.md Rule 7).** Trace HTML, URL, and template arguments to their writers and effective output controls. Stored content, admin submissions, external API data and model output can be attacker-influenced; an admin gate alone is not HTML sanitization. An incomplete source trace stays Low confidence with `needs human verification`.
 
 ### Detection
-- Frontend framework usage: React, Vue, Angular, Svelte
-- Server-rendered HTML: EJS, Pug, Handlebars templates
-- DOM manipulation patterns in client-side code
+- Browser DOM updates, frontend escape hatches, HTML responses, server templates, and markdown renderers in any ecosystem
 
 ### What to Search For
-- DOM property assignments that inject raw HTML (the `inner` + `HTML` property)
-- React unsafe HTML rendering (the `dangerously` + `SetInnerHTML` prop)
-- DOM write methods (the `document` `.write` method)
-- Vue v-html directive
-- Unescaped template output
+
+| Call / syntax | Argument to trace | Context to verify |
+|---|---|---|
+| `innerHTML =`, `outerHTML =`, `document.write(x)` | assigned value / HTML string | HTML sanitization or context-appropriate encoding |
+| `insertAdjacentHTML(position, html)` | second argument | position is not the tainted HTML argument |
+| `iframe.srcdoc = html`, `srcDoc={html}` | document HTML | sandbox configuration and script/parent access |
+| `dangerouslySetInnerHTML={{__html: x}}`, Vue `v-html` | HTML value | escaping is intentionally bypassed |
+| Svelte `{@html x}`, Astro `set:html`, lit `unsafeHTML(x)` | raw HTML | trace sanitizer and its options |
+| Angular `bypassSecurityTrustHtml/Url/ResourceUrl` | trusted value | the bypass declaration does not sanitize input |
+| `href`, `setAttribute('href', x)` | URL value | executable schemes such as `javascript:`; verify framework/version behavior |
+| `res.send(html)`, `Response(html)`, `HttpResponse(html)` | response body | actual HTML content type, interpolation and escaping |
+| EJS `<%- x %>`, ERB `<%== x %>` / `raw`, Jinja `safe`, Django `mark_safe`, Blade `{!! x !!}` | unescaped substitution | template autoescaping and context |
+| `marked`, `markdown-it`, `remark`/`rehype-raw` | rendered HTML and URL handling | raw HTML options and sanitization before browser insertion |
 
 ### Actually Vulnerable
-- Assigning user input directly to the DOM's raw HTML property
-- Rendering user content as raw HTML in React via unsafe props
-- Writing user data via DOM write methods
-- Vue v-html with user-controlled content
+- Attacker-controlled HTML reaches a browser-parsed HTML sink without effective sanitization or encoding
+- Request input reflected into an HTML response without context-appropriate escaping
+- A user-controlled link permits script execution in the consuming browser context
+- Attacker-controlled iframe content can execute in a context exposing protected page data; quote sandbox and origin conditions
 
 ### NOT Vulnerable
-- Static HTML content assignment
-- Using textContent instead of raw HTML properties
-- Content sanitized with DOMPurify before use
-- Admin-only or trusted source content
+- Literal markup or plain-text insertion via `textContent` / `insertAdjacentText`
+- Ordinary autoescaped JSX/template text, with the relevant framework/default verified
+- DOMPurify (or equivalent) applied to the consumed HTML with safe options; later mutation has not reintroduced unsafe markup
+- Enforced Trusted Types whose policy actually sanitizes; a no-op policy is not protection
+- URL scheme allowlist restricting links to permitted non-executable schemes
 
 ### Context Check
-1. Where does the content come from?
-2. Is there sanitization before rendering?
-3. Is this admin-only or user-generated content?
+1. Who writes the value, including stored/admin/external content?
+2. Which argument and HTML/attribute/URL/script context consumes it?
+3. Does the framework escape this exact expression or does an escape hatch bypass it?
+4. Does the sanitizer protect this context and remain effective after transformations?
+5. Does iframe sandboxing or framework URL filtering prevent the claimed execution?
 
 ### Evidence Chain
-- The sink (raw HTML injection point: `innerHTML`, `dangerouslySetInnerHTML`, `v-html`, unescaped template output) quoted at file:line
-- The traced value path from source to sink, hop by hop (e.g. `req.query.q` → props → render)
-- Sanitizers checked along the path and found absent (DOMPurify, framework auto-escaping, manual encoding) — or, for a Pass, the sanitizer's file:line
-- Source classification: user-controlled (`req.*`, `params.*`, message payload, agent output) vs literal/trusted
-- For "admin-only/trusted" claims: the trace confirming the admin gate at file:line, not an assumption
+- Source, every relevant transform/control and sink quoted at file:line
+- The HTML response/rendering context and attacker-controlled argument position
+- Effective or missing encoding/sanitization, with inspected implementation/version evidence
+- Source classification from Rule 7; an admin-only writer changes preconditions, not automatically the disposition
 
 ### Confidence Scoring
-- **High** — complete trace from a user-controlled source to the raw HTML sink with no sanitizer on the path
-- **Medium** — the unsafe rendering pattern is confirmed at the sink, but the content's origin is partially traced (e.g. comes through a store or API layer whose upstream writer couldn't be confirmed)
-- **Low** — unsafe sink present but the source is un-traceable, or a claimed trust boundary (admin gate, sanitized-on-write) could not be verified → tag `needs human verification`
+- **High** — complete attacker-source → unprotected executable browser context trace
+- **Medium** — source and sink established but an inspected control's effectiveness remains uncertain
+- **Low** — source or browser execution context unresolved; tag `needs human verification`
 
 ### Files to Check
-- `**/components/**/*.tsx`, `**/components/**/*.vue`
-- `**/views/**`, `**/templates/**`
-- Server-rendered template files (`.ejs`, `.pug`, `.hbs`)
+- `**/app/**`, `**/pages/**`, `**/src/**`, `**/components/**`, `**/views/**`, `**/templates/**`
+- `**/*.{js,jsx,ts,tsx,vue,svelte,astro,html,ejs,pug,hbs,erb,jinja,jinja2,py,rb,php,java,kt,cs,go}`
+
+API guidance checked 2026-10-06: [MDN insertAdjacentHTML](https://developer.mozilla.org/en-US/docs/Web/API/Element/insertAdjacentHTML) (unversioned living API documentation). Installed framework versions still govern their escape hatches.

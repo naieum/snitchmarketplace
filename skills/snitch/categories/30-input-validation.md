@@ -56,6 +56,7 @@ A finding's Evidence block must show:
 - **Low**: the source cannot be classified (dynamic dispatch, external caller) — tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/api/**/*.ts`, `**/routes/**/*.ts`
 - `**/middleware/**/*.ts`, `**/server*.ts`
 - `**/validation/**/*.ts`, `**/utils/**/*.ts`

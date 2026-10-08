@@ -63,6 +63,7 @@
 - **Low** — dynamic URL whose source is un-traceable (config-driven, external caller, dynamic dispatch) → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/api/**`, `**/routes/**`, `**/services/**`
 - Webhook handlers, callback URL processors
 - HTTP client utility files

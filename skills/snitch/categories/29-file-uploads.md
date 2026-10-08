@@ -215,6 +215,7 @@ CWE-434; attacker-controlled filename without traversal → CWE-73; missing size
   stored; filenames replaced; private storage; size limits configured
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/upload/**/*.{ts,js,py,rb,php,go}`, `**/file/**/*.{ts,js,py,rb,php,go}`
 - `**/api/**/*` (routes handling multipart)
 - Multer/formidable/busboy configuration files

@@ -108,6 +108,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: All debug routes are explicitly gated to non-production environments. `/health` returns only status with no sensitive data. Source maps are uploaded to Sentry but not served publicly. GraphQL configuration is out of scope here — Category 57 owns it.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/app.ts`, `**/app.js`, `**/server.ts`, `**/server.js`, `**/main.go`
 - `**/routes/**`, `**/router*`
 - `**/settings.py`, `**/config.py`, `**/config/environments/production.rb`

@@ -72,6 +72,7 @@ A finding's Evidence block must show:
 - **LOW**: Heuristic only — base image "outdated" without version evidence, or a build arg that might carry a secret injected at build time from CI. Tag `needs human verification`. (`EXPOSE` is not a heuristic finding at any confidence — it is not a finding at all.)
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `Dockerfile*`, `**/compose.yaml`, `**/compose.yml`, `docker-compose*.yml`, `docker-compose*.yaml`, `.dockerignore`
   **`compose.yaml` is the Compose Spec canonical default** — what `docker init` generates and what most repositories written in the last few years contain. A glob list carrying only `docker-compose*` opens none of them, silently dropping every runtime finding: published ports, `privileged`, socket mounts, capabilities.
 - `.dockerignore`

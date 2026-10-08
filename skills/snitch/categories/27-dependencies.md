@@ -1,11 +1,11 @@
 ## CATEGORY 27: Dependency Vulnerabilities / Supply Chain
 > Type: posture · Groups: infra-supply-chain · CWE: CWE-1395
 
-Software composition analysis (SCA) plus supply-chain behavior checks. Code review is necessary but not sufficient when 80-90% of a typical app's bytes come from third-party packages: this category targets the manifests and lockfiles themselves, across npm, PyPI, Go, Rust, Ruby, Maven, PHP, and NuGet.
+Software composition analysis (SCA) and dependency resolution checks. Code review is necessary but not sufficient when 80-90% of a typical app's bytes come from third-party packages: this category targets the manifests and lockfiles themselves, across npm, PyPI, Go, Rust, Ruby, Maven, PHP, and NuGet.
 
 ### Detection
 - Manifests: `package.json`, `pyproject.toml`, `setup.py`, `requirements.txt`, `Cargo.toml`, `go.mod`, `Gemfile`, `pom.xml`, `build.gradle`, `composer.json`, `*.csproj`
-- Lockfiles: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `Cargo.lock`, `go.sum`, `Gemfile.lock`, `composer.lock`, `packages.lock.json`, `gradle.lockfile`
+- Lockfiles: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `Cargo.lock`, `go.sum`, `Gemfile.lock`, `composer.lock`, `packages.lock.json`, `gradle.lockfile`, `bun.lock`, `bun.lockb`, `deno.lock`
 - CI/CD dependency installation steps; project metadata that pins transitive versions
 
 ### Active Audit Step (REQUIRED)
@@ -14,8 +14,10 @@ Run the appropriate audit command for the project's package manager. This gives 
 **If there is no lockfile, the audit fails with `ENOLOCK` — do not stop there, and do not recommend the step back to the user.** A dependency report whose conclusion is "run `npm audit`" has handed the work back and will miss everything; this is the single most common way this category fails in practice. Materialize a lockfile **outside the scan target** and audit that:
 
 ```
-mkdir -p /tmp/snitch-audit && cp package.json /tmp/snitch-audit/
-cd /tmp/snitch-audit && npm i --package-lock-only --ignore-scripts --no-audit
+scan_audit_dir=$(mktemp -d "${TMPDIR:-/tmp}/snitch-audit.XXXXXX")
+cp package.json "$scan_audit_dir/"
+cd "$scan_audit_dir"
+npm i --package-lock-only --ignore-scripts --no-audit
 npm audit --json
 ```
 
@@ -44,31 +46,19 @@ Parse the output and report:
 ### What to Search For
 - Missing lockfile entirely (non-deterministic installs); mixed lockfile + bare manifest where the lockfile is stale
 - Wildcard or open-ended version ranges (`"lodash": "*"`, `requests>=2`, `serde = "*"`, `latest`) — "whatever resolves at install time" is a security regression risk
-- `postinstall` scripts in dependencies doing suspicious things (network calls, file writes outside package)
-- Typosquatting indicators (packages with names very similar to popular ones — `reqeusts`, `lodahs`, `cross-fetch-cjs`; helpers for big-name projects published by unknown maintainers)
-- Pinned to very old versions of security-critical packages (e.g., `express` v3, `jsonwebtoken` v7); direct deps pinned more than 2 years old with no comment explaining why
+- Security-critical dependency names warrant advisory/deprecation checks; neither age nor an uncommented pin establishes a vulnerable version.
 - Dependencies with known CVEs in the locked version, and transitive deps with published advisories. **Resolve the affected range from the audit output or OSV — never from a version written here.** Packages worth checking first because they recur and are widely deployed: `lodash`, `log4j`, `requests`, `urllib3`, `axios`, `tar-fs`, `postcss`, `request`, `node-fetch`, `minimist`.
   Any threshold in this file would be a **false negative generator**: a stale "safe above X" reads as a Pass, and the scanner writes a confident clean result on an affected version. Four such thresholds previously written here were each checked against OSV and all four were wrong — every one named a "safe" version that had since acquired advisories. Names age well; numbers do not.
 - `requirements.txt` entries with no version constraint and no `--hash` pin
 - Dev-only deps referenced in production code paths
 - No `npm audit` / `pip-audit` / equivalent step in CI
-- Recently-disclosed 0-days in commonly-used packages — pay particular attention to:
-  - React / react-dom (XSS issues in certain render paths)
-  - Next.js (path traversal, SSRF, and auth bypass CVEs in older versions)
-  - Express (prototype pollution, RegEx DoS in old versions)
-  - `jsonwebtoken` (algorithm confusion, none-algorithm bypass in v8 and below)
-  - `lodash` (prototype pollution — CVE-2019-10744 and related)
-  - `node-fetch` / `axios` (SSRF and header injection in older versions)
-  - `multer` / `formidable` (path traversal in older versions)
-  - Any package pinned to a version released more than 2 major versions ago
+- Prioritize advisory lookups for widely deployed package names above; no hardcoded safe-version thresholds.
 
 ### Actually Vulnerable
 - No lockfile committed (anyone running install gets potentially different versions)
 - A pinned version matching a Critical or High OSV / GHSA / CVE advisory, with no override or resolution
 - Package manager audit returns Critical or High advisories for production dependencies
 - Transitive deps resolving to known-malicious packages (`MAL-` OSV advisories, yanked-malicious registry entries)
-- Dependency with a `postinstall` script that downloads and executes remote code
-- Package name one character off from a popular package (potential typosquat)
 - Security-critical package pinned to an end-of-life major version
 - Production manifest using `latest` or `*` ranges with no lockfile committed
 - Unconstrained `requirements.txt` (bare package names, no `--hash`)
@@ -76,7 +66,6 @@ Parse the output and report:
 
 ### NOT Vulnerable
 - Lockfile present and committed; versions outside any published vulnerable range
-- `postinstall` scripts that run standard build steps (tsc, node-gyp, esbuild)
 - Well-known packages from verified publishers, on current or recent major versions
 - Vulnerabilities only in devDependencies not shipped to production
 - Intentional transitive pins via `overrides` / `resolutions` in the manifest
@@ -85,7 +74,6 @@ Parse the output and report:
 
 ### Context Check
 1. Is the lockfile committed to the repository?
-2. Are suspicious postinstall scripts from trusted, well-known packages?
 3. Is the outdated package a dev-only dependency or shipped to production?
 4. Does the project run automated dependency auditing (`npm audit` / `pip-audit` / `cargo audit` / equivalent) in CI?
 5. Are version ranges constrained (`^1.2.3`, `~1.2.3`, or pinned) or open-ended (`*`, `latest`)?
@@ -98,15 +86,14 @@ A finding's Evidence block must show:
 - The source of the advisory: audit command output (Active Audit Step) or, in pure-skill mode, the lockfile inspection that matched it
 - The reachability result: import/call site file:line for the vulnerable function, or an explicit "(unreachable)" note with downgraded severity
 - Scope: whether the package is in `dependencies` (production) or `devDependencies`
-- **For an install-hook or supply-chain-behavior finding, the execution context**: the CI trigger (`on:`), the checkout ref, and whether the job holds secrets. An install hook is a Medium on its own and a Critical when a `pull_request_target` workflow checks out the PR head and installs — report that as one chained finding with both halves in the evidence, not as two separate items
-- For behavior findings (typosquat, postinstall, obfuscation): the script or `package.json` snippet file:line showing the suspicious behavior
 
 ### Confidence Scoring
-- **High**: audit command output matches a Critical/High advisory to the exact locked version; or a `MAL-` advisory / confirmed typosquat / postinstall script that downloads and executes remote code — especially when reachability is confirmed or the package is a production dependency
+- **High**: audit command output matches a Critical/High advisory to the exact locked version; or a `MAL-` advisory — especially when reachability is confirmed or the package is a production dependency
 - **Medium**: version-heuristic finding without deterministic audit output (visibly old pin, open-ended range, missing lockfile), or an advisory match where reachability could not be established
-- **Low**: name-similarity or package-age heuristics alone, or a transitive resolution that cannot be confirmed from the lockfile — tag `needs human verification`
+- **Low**: a transitive resolution that cannot be confirmed from the lockfile — tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - All manifests and lockfiles listed under Detection
 - `.github/workflows/*.yml` (check for audit steps)
 - `.npmrc`, `.yarnrc.yml` (registry configuration)
@@ -148,15 +135,9 @@ vs:
 - **Severity:** Informational (unreachable)
 ```
 
-### Supply Chain Behavior Analysis
+### Supply-chain ownership
 
-In addition to CVE checks, analyze dependency behavior for supply chain threats:
-
-- **Typosquatting detection:** Check for packages within edit-distance 1 of popular packages (e.g., `lodassh` instead of `lodash`, `expres` instead of `express`). Flag any suspiciously-named packages. (Deep typosquat/install-script analysis: see Category 66.)
-- **Suspicious install scripts:** Flag `preinstall`/`postinstall` scripts that run network commands (`curl`, `wget`), download binaries, or execute encoded commands — **in the project's own `package.json` scripts block as well as in dependencies**. Read the project manifest first: a committed install hook is attacker-supplied to everyone who clones and runs in CI before any test, which makes it higher-signal than the same pattern in a third-party package. Standard build steps (`tsc`, `node-gyp`, `esbuild`) are NOT suspicious. When scoring one, check what the CI workflow runs it under — an install hook reached by `pull_request_target` with a PR-head checkout executes attacker-controlled content in a job holding repository secrets.
-- **Obfuscated code:** Flag dependencies containing base64-encoded strings longer than 100 characters, dynamic code evaluation on decoded content, or hex-encoded payloads.
-- **Package age:** Flag dependencies published less than 7 days ago with very few downloads — these may be newly-published malicious packages.
-- **Permission overreach:** Flag packages that access filesystem, network, or child_process when their stated purpose does not require it (e.g., a "color formatting" library making HTTP requests).
+Category 66 owns package-name deception and lifecycle-script behavior; Category 31 owns workflow trust, and Category 45 owns AI-tool configuration. Route each defect to its selected owner, without duplicate Findings. Category 27 owns advisory matches, deprecation evidence and lockfile/install reproducibility. Package age alone is not evidence of compromise; registry facts must be fetched, never guessed.
 
 ### Reference
 The Active Audit Step above is the authoritative path — the package manager's own audit command queries the live advisory database, so it returns severity buckets, CVE links, and affected ranges that no amount of version-guessing can reproduce. Run it. Where the network is unavailable, enumerate pinned deps in the lockfiles and flag anything visibly old or matching a known advisory pattern; precision drops sharply without advisory data, so mark version-heuristic findings Medium confidence or below and say in the finding that no advisory lookup was possible.

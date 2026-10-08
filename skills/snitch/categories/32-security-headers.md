@@ -59,6 +59,7 @@ A finding's Evidence block must show:
 - **Low**: infrastructure configuration is not visible from the repo, so the deployed header posture cannot be confirmed — tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `next.config.js`, `next.config.ts` (check `headers()` function)
 - `**/middleware*.ts` (check response header setting)
 - Express/Fastify app setup files (check for `helmet()`)

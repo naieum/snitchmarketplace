@@ -64,7 +64,7 @@ Active categories: 63.
 | 41 | license-compliance | License Compliance | posture | — | A03 Software Supply Chain Failures | CWE-1395 | deprecated |
 | 42 | container-docker | Container & Docker Security | posture | — | A02 Security Misconfiguration | CWE-250 | active |
 | 43 | iac-security | Infrastructure as Code Security | posture | infra-supply-chain, modern-stack | A02 Security Misconfiguration | CWE-16 | active |
-| 44 | api-security | API Security | sink-pattern | — | A01 Broken Access Control | CWE-862 | active |
+| 44 | api-security | API Security | posture | — | A01 Broken Access Control | CWE-862 | active |
 | 45 | ai-tool-supply-chain | AI Tool Supply Chain Security | posture | — | A08 Software or Data Integrity Failures | CWE-506 | active |
 | 46 | ai-llm-app-security | AI/LLM Application Security | sink-pattern | — | A05 Injection | CWE-77 | merged→15 |
 | 47 | csrf | CSRF Protection | posture | — | A01 Broken Access Control | CWE-352 | active |
@@ -73,7 +73,7 @@ Active categories: 63.
 | 50 | timing-attacks | Timing Attacks | posture | — | A04 Cryptographic Failures | CWE-208 | active |
 | 51 | debug-endpoints | Debug Endpoints in Production | posture | — | A02 Security Misconfiguration | CWE-489 | active |
 | 52 | secrets-rotation | Secrets Rotation & Lifecycle | posture | — | A07 Authentication Failures | CWE-324 | active |
-| 53 | ccpa-sox | CCPA & SOX Compliance | compliance | — | A01 Broken Access Control | CWE-359 | active |
+| 53 | ccpa-sox | CCPA & SOX Compliance | compliance | compliance | A01 Broken Access Control | CWE-359 | active |
 | 54 | oauth-oidc | Federated Identity Deep Security (OAuth/OIDC & SAML) | posture | — | A07 Authentication Failures | CWE-287 | active |
 | 55 | microservices | Microservices & Service Mesh Security | posture | — | A02 Security Misconfiguration | CWE-284 | active |
 | 56 | websocket-security | WebSocket Security | posture | — | A02 Security Misconfiguration | CWE-1385 | active |

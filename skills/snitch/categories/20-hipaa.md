@@ -57,6 +57,7 @@
 - Low: cannot confirm the application handles real healthcare data or that the data is PHI → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/patient*.ts`, `**/medical*.ts`, `**/health*.ts`
 - `**/ehr/**`, `**/clinical/**`
 - API routes handling health data

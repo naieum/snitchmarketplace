@@ -11,7 +11,7 @@ ships **no built-in authZ, CSRF, or security headers** — those are the gaps to
 | Raw SQL via f-string / `text(f"...")` instead of bound params | SQL injection | 01 |
 | `subprocess(..., shell=True)` / `os.system` with input | command injection | 10 |
 | `pickle.loads` / `yaml.load` on request data | insecure deserialization | 65 |
-| Server-side `requests`/`httpx` to a constructed URL | SSRF / cloud-metadata | 05 / 64 |
+| Server-side `requests`/`httpx` to a constructed URL | SSRF / cloud-metadata | 05 |
 | File path from input into `open`/`FileResponse` | path traversal | 29 |
 | Route without an auth dependency performing a state change | broken access control | 28 / 04 |
 | Permissive `CORSMiddleware` (`allow_origins=["*"]` + credentials) | CORS misconfig | 08 |
@@ -31,7 +31,7 @@ ships **no built-in authZ, CSRF, or security headers** — those are the gaps to
   state-changing route — FastAPI won't add one for you (28, 04).
 - Pydantic models for all request bodies/params (30); bound params for all SQL (01).
 - `CORSMiddleware` with an explicit origin allow-list, not `*` with credentials (08).
-- Guard server-side `httpx`/`requests` against SSRF (block internal ranges / metadata IP) (05, 64).
+- Guard server-side `httpx`/`requests` against SSRF (block internal ranges / metadata IP) (05).
 - Rate-limit auth + expensive endpoints (07); secrets from env (03); restrict `/docs`/`/openapi.json`
   in prod if the API is sensitive (51).
 

@@ -64,6 +64,7 @@
 - **Low**: field sensitivity is ambiguous (e.g., `name` may not be personal data in context), or cleanup could exist in infrastructure not visible in the codebase — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `prisma/schema.prisma`, `**/schema*.{ts,js}`, `**/models/**/*.{ts,js}`
 - `**/cron*.{ts,js}`, `**/jobs/**/*.{ts,js}`, `**/cleanup*.{ts,js}`
 - `**/delete*account*.{ts,js}`, `**/account*delete*.{ts,js}`

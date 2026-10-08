@@ -9,9 +9,10 @@
 ### What to Search For
 - API keys assigned as string literals
 - Passwords in code
-- AWS access keys (AKIA prefix)
+- Provider-format candidates: `AKIA` / `ASIA`, `ghp_` / `github_pat_`, `sk-ant-`, `xoxb-`, `AIza`, `glpat-`, `npm_`, `SG.`. Prefixes locate candidates, never prove a real credential; public/restricted browser API identifiers require capability/exposure evidence.
 - Stripe keys (sk_live_, sk_test_)
-- Private keys in source files
+- Private keys in source files; GCP service-account JSON with `type: service_account` and `private_key`
+- Credential-bearing connection URIs (`postgresql://`, `mysql://`, `mongodb+srv://`, `redis://`) with literal password components
 
 ### Actually Vulnerable
 - Real API keys assigned to variables
@@ -52,6 +53,7 @@
 - **Low** — secret-named variable with a value that could plausibly be a placeholder or test fixture, and file context doesn't settle it → tag `needs human verification`
 
 ### Files to Check
+- Source across ecosystems: `**/*.{ts,tsx,js,jsx,mjs,cjs,py,go,rs,rb,java,kt,php,cs,sh,json,yml,yaml,toml}`
 - `.env*`, `**/*.config.*`, `**/config/**`
 - `docker-compose*.yml`, `Dockerfile*`
 - CI/CD files: `.github/workflows/*`, `.gitlab-ci.yml`

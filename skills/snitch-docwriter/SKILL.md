@@ -5,15 +5,15 @@ license: MIT with Commons Clause
 compatibility: Standalone skill — runs in any AI coding tool that loads Agent Skills (Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Goose, Cline, Zed, OpenCode, and 60+ more). Pure guidance plus one optional local Python script; no server or external calls required.
 metadata:
   author: Snitch
-  version: 0.5.0
+  version: 0.6.0
   homepage: https://snitchplugin.com
 ---
 
-# Snitch: Docwriter
+# Snitch: docwriter
 
 Write technical prose that a reader can act on without guessing. This skill combines
 controlled-language rules with a deterministic surface linter. The score locates likely
-editing opportunities; it does not measure truth, safety, or whether a human wrote the text.
+editing opportunities. It does not measure truth, safety, or whether a human wrote the text.
 
 ## Scope
 
@@ -23,10 +23,11 @@ getting-started guides, deprecation notices, code comments, and report narrative
 
 **Never applies to:** code, identifiers, command syntax, and quoted output. Leave them
 exactly as they are. This skill also does not cover marketing copy, essays, or UI
-microcopy judged for persuasion, or anything that needs a voice, because this controlled style reduces voice
-on purpose. Marketing copy and brand voice belong to snitch-cmo, landing-page persuasion
-structure to snitch-focusedcopy, and UI microcopy to snitch-ux. The boundary: those
-systems keep voice under mechanical discipline, and this skill removes voice entirely.
+microcopy judged for persuasion. Anything that needs a voice is out of scope too, because
+this controlled style reduces voice on purpose. Marketing copy and brand voice belong to
+snitch-cmo, landing-page persuasion structure to snitch-focusedcopy, and UI microcopy to
+snitch-ux. The boundary: those systems keep voice under mechanical discipline, and this
+skill removes voice entirely.
 
 ## Modes (full rule set and the mode-difference table: `references/rules.md`)
 
@@ -36,39 +37,46 @@ systems keep voice under mechanical discipline, and this skill removes voice ent
   **≤ 2.5 violations per 100 words**.
 
 Both modes target zero substantiated W4 (marketing adjectives) and W5 (filler frames)
-violations. Raw token matches are candidates, not mandatory substitutions. Pick strict when ambiguity has a direct cost. Use flavored otherwise. Say
-which mode you used.
+violations. Raw token matches are candidates, not mandatory substitutions. Pick strict
+when ambiguity has a direct cost. Use flavored otherwise. Say which mode you used.
 
 ## Execution flow
 
 1. **Classify the text**: strict or flavored (Modes above). If the text is marketing or
    UI copy, stop and hand off. Call the Skill tool with "snitch-cmo" for marketing copy
-   and brand voice, "snitch-focusedcopy" for landing-page persuasion structure, or
+   and brand voice. Call "snitch-focusedcopy" for landing-page persuasion structure, or
    "snitch-ux" for UI microcopy. One skill per call.
 2. **Write or rewrite** under the rules in `references/rules.md`. When rewriting, keep
    every fact, number, name, code span, condition, negation, uncertainty, and obligation.
    Preserve exact UI labels and terms of art, and use the requested or established dialect.
-   Change only the prose; meaning and safety outrank all style targets. Write only the
+   Change only the prose. Meaning and safety outrank all style targets. Write only the
    requested text: no preamble, no summary, no closing remarks.
-3. **Score it.** Run the deterministic linter:
+3. **Score it.** Run the deterministic linter. Claude Code sets `${CLAUDE_SKILL_DIR}` to
+   this skill bundle's directory. In other hosts, substitute the path of the loaded bundle.
    ```
    python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py file.md                    # flavored, per-file table
    python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py --evidence file.md         # file:line, rule ID, sentence
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py --mode strict file.md       # strict thresholds
+   python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py --mode strict file.md       # 20-word cap on every sentence
+   python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py --json file.md             # full JSON per file
    python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py --mode strict < draft.txt   # JSON detail on stdin
+   python3 ${CLAUDE_SKILL_DIR}/scripts/ste-lint.py --help
    ```
-   The output is keyed by the rule ID it breaks (W2, W4, W5, V1, V2, V4, V5, S2, S3, P1,
-   P2, T1). Cite that ID in findings. If Python is unavailable, run the manual self-lint
-   below (Self-lint, manual fallback) instead: same rules, a human judge instead of the
-   script.
+   Strict mode applies the 20-word cap to every sentence and does not count `whilst` or
+   `amongst`. Flavored mode uses the 25-word cap and counts both words. A path prints a
+   table, stdin prints JSON, and a directory lints its `.md` files.
+
+   Each hit names the rule ID it breaks (W2, W4, W5, V1, V2, V4, V5, S2, S3, P1, P2, T1).
+   Cite that ID in findings. If Python is unavailable, run the manual self-lint below
+   instead. It uses the same rules with a human judge in place of the script.
 4. **Adjudicate, fix, and re-score.** Inspect each hit in context. Exact labels, legitimate
    technical terms, quoted output, or necessary uncertainty can justify retaining it.
-   Never change meaning to reach a band or zero `banned_word_hits`; stop when remaining
-   hits are justified. Keep raw counts separate from accepted violations.
-5. **Report** the score when an audit or score report is requested; for text-only rewrites,
-   return just the requested text and keep scoring internal. When reporting, give violations per 100 words, and before → after when rewriting.
-   Also report the mode, and any rule you deliberately kept violated (quoted text, a term
-   of art), with one line of justification.
+   Never change meaning to reach a band or to zero `banned_word_hits`. Stop when the
+   remaining hits have a justification. Keep raw counts separate from accepted violations.
+5. **Report** the score when the request asks for an audit or a score. For text-only
+   rewrites, return just the requested text and keep scoring internal. When reporting,
+   give violations per 100 words, and before → after when rewriting. Also report the mode.
+   Name any rule you deliberately kept violated (quoted text, a term of art), with one
+   line of justification.
 
 ## Self-lint (manual fallback, no Python)
 
@@ -79,13 +87,15 @@ W1, W3, W6, S1, S4, S5, V3, T2, T3.
 ## Audit direction
 
 The same rules score prose you did not write. When asked "does this sound like AI" or to
-audit docs, lint the files and report violations per 100 words per file. Quote the worst
-sentences with the specific rule each breaks, and offer the rewrite. Findings use
-file:line evidence. Run the linter with `--evidence`: it prints one line per hit, with
-the file, the line number, the rule ID, and the sentence. The score is length-normalized,
-so it measures surface-rule density, not authorship or overall quality. It is noisy under ~50 words, though, so trust longer
-samples more. Under 50 words, report word count and raw hits only, not per-100-word
-rates or bands; still inspect meaning and clarity.
+audit docs, lint the files. Report violations per 100 words per file. Quote the worst
+sentences with the specific rule each breaks, and offer the rewrite. Findings cite
+file:line from `--evidence`. It prints one line per hit: the file, the line number, the
+rule ID, and the sentence.
+
+The score is length-normalized, so it measures surface-rule density, not authorship or
+overall quality. It is noisy under 50 words, so trust longer samples more. Under 50
+words, the linter prints `short_sample` and no rate. Report word count and raw hits only,
+not per-100-word rates or bands. Still inspect meaning and clarity.
 
 ## Audit finding format
 
@@ -98,8 +108,8 @@ rates or bands; still inspect meaning and clarity.
     distrust. Never infer AI authorship from a word, punctuation mark, or score.
   - **Fix:** the rewritten sentence, in the same mode as the surrounding text.
 - **Pass**: inspected prose has no substantiated defect under the chosen rules, including
-  a manual meaning check. Report raw score and any justified exceptions separately; a score
-  alone cannot establish a Pass.
+  a manual meaning check. Report the raw score and any justified exceptions separately. A
+  score alone cannot establish a Pass.
 - **Skip**: the numeric score is unavailable or the sample is under 50 words. Still run the
   manual meaning and clarity check and report its Findings or scoped Pass separately.
 
@@ -108,5 +118,6 @@ rates or bands; still inspect meaning and clarity.
 - `references/rules.md`: the full rule set (WORDS / VERBS / SENTENCES / PUNCTUATION /
   STRUCTURE), the substitution table, and what only human judgment can check.
 - `references/before-after.md`: worked baseline to controlled-rewrite pairs, with scores.
+  The full texts behind the scores live under `evals/snitch-docwriter/fixtures/`.
 - `scripts/ste-lint.py`: the deterministic scorer. It implements exactly the
   machine-checkable rules, nothing more.

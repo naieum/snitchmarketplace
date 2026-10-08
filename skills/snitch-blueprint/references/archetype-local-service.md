@@ -1,102 +1,124 @@
 # Archetype: Local Service Business
 
-Any business where the buyer makes a "near me" decision — trade and home services,
-professional practices, food service, health and personal care, storefront or service-area
-alike. The specific trade comes from the interview, never from this file; every template
-below takes the business's own facts as parameters. Adapted from snitch-marketing's
-local-services playbook, flipped from audit findings to build-time defaults.
+## The buying shape
 
-## The three surfaces the business actually competes on
+The buyer makes a "near me" decision in three places, in order: the Google Business Profile
+(map results), the site's service and city pages, and community recommendation surfaces
+(Nextdoor, neighborhood groups). Only the second is the website, so GBP and the review engine
+are numbered build items. Design default: treat any position below the map 3-pack as low
+visibility. The trade comes from the interview; every value below is a parameter.
 
-Local discovery happens in three places, in buyer-decision order — and only one of them is
-the website:
+## Decisions to make
 
-1. **Local-3-pack** (the map results): won by the Google Business Profile — reviews,
-   categories, proximity. #4 is invisible.
-2. **Organic results**: won by the site's service and city pages.
-3. **Community recommendation surfaces** (Nextdoor, neighborhood groups, local subreddits):
-   won by earned reputation; the site only has to not embarrass it.
+Emit each as a line per blueprint-doc.md, Line grammar. Radius, tier sizes and review-ask
+timing are owned by snitch-marketing's local-services playbook (sections Service-radius
+targeting, Neighborhood tiers, Review acquisition timing); cite, do not restate.
 
-Build-time consequence: the website is necessary but not sufficient, and the blueprint says
-so out loud. The GBP setup and the review engine enter the build order as first-class items
-alongside pages — a beautiful site with 3 reviews loses to an ugly one with 80.
+- Decision: service area, then tiers. Tier 1 prove-out (most jobs and reviews; everything
+  builds here first), Tier 2 expansion (after Tier 1 produces signal), Tier 3 aspirational
+  (recorded, deferred). GBP service area, site copy, schema `areaServed` and later ads
+  targeting all match the declared footprint. No default: a business fact. Evidence: supplied
+  by user, YYYY-MM-DD.
+- Decision: top 2-3 services by margin, not by menu; those get pages first. Rejected: one thin
+  page per menu item, because thin pages rank for nothing.
+- Decision: urgent or after-hours work, where the category has it. Yes means the header CTA
+  is the always-on phone number, `openingHours` says so, and an emergency page enters the top
+  of the build order.
+- Default (default, override any time): conversion action is tap-to-call (`href="tel:"`, the
+  click is the event). Reason: a phone someone answers beats a form nobody monitors. Rank-2: a
+  short form (name, phone, one-line problem) or a scheduler only if someone answers it.
+  Rejected: an unmonitored booking widget as primary.
+- Default (default, override any time): phone in the header on every page, sticky call button
+  on mobile, repeated after each persuasion block. Reason: this archetype produces the most
+  tap-to-call findings in snitch-ux audits.
+- Decision: call tracking vs NAP consistency. Tracking swaps the displayed number; NAP stays
+  single-source (playbook, NAP consistency at scale). If tracking is used: dynamic number
+  insertion on visible text only, the NAP number stays in `telephone` markup, GBP and every
+  directory, and no tracking number is pasted into a template. Evidence: supplied by user,
+  YYYY-MM-DD.
+- Decision: the review engine. Ask every customer; never pre-screen by sentiment (FTC Consumer
+  Reviews and Testimonials Rule, 16 CFR Part 465, effective October 2024; Google review
+  policy; snitch-marketing's customer-feedback category, review gating section). Timing,
+  cadence and message per the playbook, Review acquisition timing. Record channel and owner;
+  a process decision, not a plugin.
+- Open: Local Services Ads eligibility. In some licensed categories (HVAC, plumbing,
+  electrical, locksmith, legal) LSA sits above organic results and ranks on reviews,
+  responsiveness and verification. Blocks: paid-channel plan. Resolved by:
+  snitch-adsready's Google platform reference, Local Services Ads section, at hand-off.
+- Hybrids (a shop that also ships, a practice with a client portal): merge per
+  blueprint-doc.md, Hybrids.
 
-## Decisions this archetype forces (from the interview)
+## Surface inventory and build order
 
-The specific numbers below (drive-time radius, tier sizes, review-ask timing and cadence)
-are owned by snitch-marketing's local-services playbook, not duplicated from memory here —
-call the Skill tool with "snitch-marketing" if a number below looks stale, and update both
-places together.
+1. GBP claim and verification. Reason: outranks the website in buyer-decision weight. Depends
+   on: NAP config, service area, primary category.
+2. Homepage. Reason: the Tier-1 landing surface. Depends on: claim inventory, conversion action.
+3. Top 2-3 service pages. Reason: "{service} {city}" intent carries the margin. Depends on:
+   services-by-margin.
+4. Contact page. Reason: NAP, hours, map and form from one config. Depends on: NAP config.
+5. Tier-1 city pages, only with local proof. Reason: a city page without substance is a
+   doorway page. Depends on: tiers, claim inventory.
+6. About page. Reason: local buyers hire people. Depends on: claim inventory.
+7. Review engine live. Reason: compounds from the first job. Depends on: the decision, an owner.
 
-- **Service area, then tiers.** Default radius: 30-minute drive time, adjusted by
-  cost-to-serve (one-truck-roll repairs tolerate 45 min; daily-maintenance routes need 20).
-  Tier the cities: **Tier 1 prove-out** (1-3 cities, most jobs and reviews — everything
-  builds here first), **Tier 2 expansion** (build after Tier 1 produces signal), **Tier 3
-  aspirational** (recorded, deferred). Then keep every surface consistent with it — GBP
-  service area, site copy, schema `areaServed`, and any future ads targeting all match the
-  declared footprint. Footprint drift is pure audit-finding fuel.
-- **Top services by margin, not by menu.** The top 2-3 margin services get dedicated pages
-  first. "We do everything" as twelve thin pages ranks for nothing; three deep pages rank.
-- **Urgent/after-hours work or not** (where the category has it). Yes → the header CTA is
-  the always-on phone number, `openingHours` says so, and an "emergency" service page
-  enters the top of the build order (highest intent, highest margin, least price-shopping).
+## Per-surface specs
 
-## Conversion action
+Format: Job; sections; Wiring (build-defaults.md items that apply); Failure path where there
+is an action; Done-when seeds `T-<surface>-NN`, one a refusal. Never emit placeholder cities,
+ratings or phone numbers.
 
-Default: **tap-to-call** (`href="tel:"`, click instrumented as the conversion event).
-Rank-2: a short form (name, phone, one-line problem — nothing more; every extra field costs
-real leads) or a scheduler *only if* someone actually answers it. A booking widget nobody
-monitors converts worse than a phone number someone picks up.
+- **GBP** (`gbp`). Job: the map listing says what, where and when, with proof. Content:
+  primary category exact, service area per blueprint, hours, photos of real work and people.
+  Wiring: NAP from the site's config. Failure path: a stalled verification is an Open line
+  with an owner. Done-when: T-gbp-01 category, area and hours match the blueprint; T-gbp-02
+  NAP matches footer, contact page and schema character for character; T-gbp-03 a stock or
+  generated photo is refused.
+- **Homepage** (`home`). Job: a Tier-1 visitor knows what service, what area, why trust, how
+  to convert. Section order (compressed CLOSER arc, snitch-focusedcopy): hero `{service}
+  serving {Tier-1 area}` plus one claim-inventory fact and the conversion action; top
+  services; why-us from the claim inventory; service-area statement; real named reviews;
+  final conversion block. Wiring: Metadata, Measurement (tel click), schema.org,
+  Accessibility and CWV. Done-when: T-home-01 the tel link fires the conversion event;
+  T-home-02 every hero value renders from a parameter; T-home-03 a review count or rating
+  absent from the claim inventory is refused.
+- **Service page** (`service`). Job: match "{service} {city}" intent and convert. Sections:
+  what it covers, price anchoring if allowed (ranges beat silence; silence beats invented
+  numbers), what happens when you call, FAQ from real jobs, phone throughout. Wiring:
+  Metadata, Measurement, schema.org (`Service`). Done-when: T-service-01 phone in header,
+  mid-page and footer; T-service-02 each FAQ traces to the claim inventory or a real job;
+  T-service-03 a price not in the claim inventory is refused.
+- **Contact** (`contact`). Job: reach the business now. Sections: NAP, hours, map, short form.
+  Wiring: Metadata, schema.org (NAP), Action-state defaults. Failure path: a failed submit
+  keeps the input, shows the error at the field and shows the phone number. Done-when:
+  T-contact-01 NAP renders from the same config as footer and schema; T-contact-02 submit
+  shows pending then confirmation; T-contact-03 a field beyond name, phone and problem is
+  refused.
+- **City page** (`city`). Job: prove the business works here. Sections: local proof, services
+  offered there, conversion. Wiring: Metadata, schema.org `areaServed`. Done-when: T-city-01
+  a claim-inventory item names the city; T-city-02 the city is in Tier 1; T-city-03 a city
+  page with no local proof is refused.
+- **About** (`about`). Job: who shows up. Sections: people, credentials, insurance, years,
+  from the claim inventory. Wiring: Metadata, `Person`. Done-when: T-about-01 every credential
+  traces to the claim inventory; T-about-02 photos show the real team; T-about-03 a stock team
+  photo is refused.
 
-Placement default: phone number in the header on every page, sticky call button on mobile,
-repeated after every persuasion block. This is the archetype where snitch-ux's tap-to-call
-findings are most common — build them in.
+## Day-one wiring
 
-## Page inventory and build order
+Per build-defaults.md. Archetype-specific additions:
 
-1. **Homepage** — job: a Tier-1 visitor knows in 5 seconds *what service, what area, why
-   trust, how to convert*. Section order (the CLOSER arc, per snitch-focusedcopy,
-   compressed for a skimming local buyer): hero = `{service} serving {Tier-1 area}` + one
-   trust fact *from the claim inventory* + the conversion action; top services (the margin
-   2-3, linked); why-us from the claim inventory only (credentials, years, insurance,
-   real review count — whichever exist); service-area statement; reviews (real ones,
-   named with permission); final conversion block. Every value in the hero is a blueprint
-   parameter — never emit placeholder cities, ratings, or phone numbers into real pages.
-2. **Top 2-3 service pages** — one per margin service. Job: match "{service} {city}"
-   intent and convert. Spec: what the service covers, honest price *anchoring* if the user
-   allows (ranges beat silence; silence beats invented numbers), what happens when you
-   call, service-specific FAQ (real questions from real jobs), phone throughout.
-3. **Contact page** — NAP, map, hours, the form. Renders from the same NAP config as the
-   footer and schema.
-4. **Tier-1 city pages** — only for cities where the claim inventory has local proof (jobs
-   done, reviews naming the city). A city page with no local substance is doorway-page
-   spam; the tier system exists to prevent building those. Tier 2/3 city pages → DEFERRED
-   with the promotion trigger written down.
-5. **About page** — the humans and the credentials. Local buyers hire people.
-6. **DEFERRED by default:** blog ("local content strategy" without a writer is a graveyard
-   — trigger: someone commits to cadence), financing page, careers, per-neighborhood pages.
+- Schema: the most specific `LocalBusiness` subtype; `areaServed` matching the tiers;
+  `telephone` holding the NAP number even with call tracking on.
+- Seasonal rotation: if demand is seasonal, the calendar and owner are recorded.
+- Review engine: channel, timing and owner recorded per the playbook.
 
-## Day-one wiring (beyond build-defaults.md)
+## Deferred
 
-- Schema: look up the most specific `LocalBusiness` subtype schema.org defines for the
-  interviewed category and use it, falling back to bare `LocalBusiness` only when no
-  subtype fits — with NAP, `areaServed` matching the declared tiers, `openingHours`,
-  `telephone`. NAP from one config source.
-- GBP: claim/verify the profile, primary category exactly right, service area matching the
-  blueprint, hours, photos of the real work and real people. Enters the build order at
-  slot 1-2 — it outranks the website in buyer-decision weight.
-- **The review engine, designed at launch:** ask ~2 hours post-job via SMS/email (never
-  on-site while the customer stands at the business's location — proximity-filtered),
-  named and specific (`Hope the {service} in {city} went well — would a quick Google
-  review help us reach more neighbors?`), sustainable cadence (1-3/week beats a
-  50-review burst that trips velocity filters). This is a process decision the blueprint
-  records, not a plugin.
-- Seasonal rotation hook: if the interview says demand is seasonal, note the rotation
-  calendar in the blueprint so the homepage hero has an owner and a cadence.
+Each with reason and trigger: Tier 2/3 city pages (Tier 1 ranks in the 3-pack); blog
+(someone commits to a cadence); financing page; careers; per-neighborhood pages; call
+tracking (paid spend begins, with the NAP decision recorded); LSA enrollment (the Open above).
 
-## Handoffs
+## Hand-offs
 
-snitch-adsready before any paid spend (LSA/Google Ads readiness, call tracking, consent);
-snitch-marketing after launch to grade against this blueprint (its local categories and
-GBP-depth checks are the verification pass for everything above); snitch-focusedcopy if a
-service page underconverts.
+snitch-adsready before any paid spend (LSA, Google Ads, call tracking, consent);
+snitch-marketing after launch to grade against this blueprint (its local categories and GBP
+depth checks verify the above); snitch-focusedcopy if a service page underconverts.

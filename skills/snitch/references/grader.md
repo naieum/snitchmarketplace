@@ -50,25 +50,9 @@ Directly enforces Rule 7's existing hard rule: *"Do not promote to High confiden
 - If the trace is already Low + tagged correctly for a bucket-4 classification → pass.
 - If the trace reached a definitive bucket (literal, protected for this sink, or user-controlled without effective protection), calibrate confidence to the evidence. The presence of a validator or prompt label alone does not establish protection.
 
-## REDACTION hard-fail (blocking gate — NOT a scored criterion, NOT a normal pass/fail check)
+## Redaction gate
 
-This is categorically different from every other check in this document and is evaluated first, across the **entire drafted report** — findings, Passed Checks, Coverage section, everywhere — not per finding.
-
-**Trigger conditions:**
-- Any string matching a live-secret shape that is not fully X-redacted per Rule 5 (e.g., `sk_live_`, `AKIA`, `ghp_`, a connection-string password segment) followed by what looks like real remaining characters rather than a run of X's.
-- Any other unredacted credential or real personal data, even without a recognizable key prefix. Check values in context; a shape match alone does not establish whether a value is real.
-
-Ordinary function, method, property, and module names do not trigger this gate. Apply actual
-host-specific restrictions per Rule 5 without turning them into secret-redaction failures.
-
-**On trigger:**
-1. Set `redaction_hard_fail: true`.
-2. **Do not present or save the report.** Redact the leak before output, regardless of the quality score.
-3. Perform a **narrow redaction-only rewrite**: replace only sensitive values with X's. Preserve code identifiers, locations, and the rest of the evidence.
-4. Re-scan immediately. Repeat until `redaction_hard_fail: false`.
-5. Only then does the per-finding 5-criteria + confidence-trace-calibration scoring pass proceed toward save.
-
-**This gate runs unconditionally, regardless of `grader.enabled`.** Even when the LLM-as-grader pass is toggled off for a token-tight Quick Scan, the redaction hard-fail scan still runs, because it enforces Rule 5 — an always-on anti-hallucination rule — not the optional quality bar the rest of this document describes.
+Run `references/redaction-gate.md` before scoring and after rewrites. It blocks output independently of all quality scores.
 
 ## Pass threshold
 
@@ -81,8 +65,8 @@ grader:
   compliance_pass_threshold: 9     # for Type: compliance categories per categories/_index.md
   rewrite_failures: true
   fail_severity_threshold: low
-  auto_skip_scan_modes: quick, diff
-  required_scan_modes: compliance, full, ultra
+  auto_skip_scan_modes: [quick, diff]
+  required_scan_modes: [compliance, full, ultra]
 ```
 
 ## Auto-rewrite behavior
@@ -129,11 +113,9 @@ Typically **15-25%** of the original scan's token cost. It runs at the higher en
 
 ## When the grader is required vs optional
 
-**Required:** compliance evidence-package audits (`Type: compliance` categories), customer-facing audits, pre-deploy security checks, and modes `full` and `ultra` — any scan whose output is meant to stand as an artifact someone besides the auditor relies on.
+**Required:** the scan mode is in `grader.required_scan_modes`, or the user explicitly asks for grading. This overrides `enabled: false` and `auto_skip_scan_modes`.
 
-**Optional:** modes `quick` and `diff`, or any scan where the auditor reviews each finding manually right after — auto-skipped by default via `auto_skip_scan_modes` even when `grader.enabled: true` globally.
-
-The REDACTION hard-fail gate is never optional, in either case.
+**Otherwise:** grade only when `grader.enabled` is true and the mode is not in `auto_skip_scan_modes`. A customer-facing, pre-deploy, or evidence-package label does not independently override this policy. Redaction remains mandatory.
 
 ## Forbidden claims
 

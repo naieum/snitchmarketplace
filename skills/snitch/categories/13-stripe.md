@@ -55,6 +55,7 @@
 - **Low**: Stripe usage detected but key sourcing and bundle boundaries can't be established from the code — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/stripe*.ts`, `**/checkout*.ts`, `**/webhook*.ts`
 - `pages/api/webhook*`, `app/api/webhook*`
 - `.env*`, `next.config.*`

@@ -1,3 +1,3 @@
 interface:
-  display_name: "Snitch Blueprint"
+  display_name: "Snitch: blueprint"
   short_description: "Product decisions in BLUEPRINT.md, plus a build plan on request"

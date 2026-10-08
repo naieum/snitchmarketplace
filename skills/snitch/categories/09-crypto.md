@@ -65,6 +65,7 @@ Medium confidence rather than assuming either way.
 - **Low**: Crypto library usage detected but the data being protected and the code path are un-traceable from the audited files — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - Do not rely on filename globs alone here — credential handling routinely lives in files named for
   the *domain* (`accounts`, `users`, `session`, `signup`, `members`) rather than for crypto. The
   Detection greps above are the reliable path; treat the globs below as a starting set, not a scope

@@ -122,6 +122,7 @@ Before reporting, verify ALL of these:
 - **SKIP**: All state-modifying operations use atomic database updates, proper transactions with row locks, or optimistic locking with version columns. Read-only operations have no race condition risk.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/services/**`, `**/handlers/**`, `**/controllers/**`
 - `**/payments/**`, `**/billing/**`, `**/checkout/**`
 - `**/workers/**`, `**/jobs/**`, `**/tasks/**`

@@ -50,6 +50,7 @@ Category 49 covers XXE specifically. This category covers the broader family: bi
 - **Low**: unsafe API present but the input appears to be a locally written trusted file, or the trace dead-ends before reaching a trust boundary — tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/session*.ts,py,java,rb`, `**/cache*.ts,py,java,rb`
 - Message-queue consumers, cron jobs processing persisted jobs
 - File upload handlers that parse binary formats

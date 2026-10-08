@@ -40,6 +40,7 @@
 - **Low** — endpoint sensitivity is unclear, or limiting may be applied by an upstream proxy/platform outside the repo → tag `needs human verification`
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/login*.ts`, `**/signup*.ts`, `**/password*.ts`
 - `**/auth/**`, `pages/api/auth/**`, `app/api/auth/**`
 - Rate limiter configuration and middleware files

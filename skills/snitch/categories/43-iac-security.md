@@ -1,7 +1,7 @@
 ## CATEGORY 43: Infrastructure as Code Security
 > Type: posture · Groups: infra-supply-chain, modern-stack · CWE: CWE-16
 
-Static policy checks on Terraform, CloudFormation, Kubernetes manifests, and Dockerfiles. The cloud / orchestrator IS the attack surface for many AI-generated apps; misconfigured infra ships the blast radius. This category catches high-leverage configuration mistakes before they reach an exploitable runtime.
+Static policy checks on Terraform, CloudFormation and Kubernetes manifests. Dockerfiles route to Category 42. The cloud / orchestrator IS the attack surface for many AI-generated apps; misconfigured infra ships the blast radius. This category catches high-leverage configuration mistakes before they reach an exploitable runtime.
 
 > **Scope.** Categories 11 (Cloud Security) and 71 (IaC Misconfiguration) were merged into this one.
 > Cloud credentials found in source belong to Category 3 (Hardcoded Secrets); an application-code
@@ -13,7 +13,6 @@ Static policy checks on Terraform, CloudFormation, Kubernetes manifests, and Doc
 - **Terraform**: `*.tf`, `*.tfvars`. Resource blocks (`resource "type" "name" { ... }`), variable definitions, IAM policy documents (often as heredocs)
 - **CloudFormation**: `*.yaml` / `*.yml` / `*.json` with `AWSTemplateFormatVersion` or a `Resources` block whose entries have `Type: "AWS::*"`
 - **Kubernetes**: `*.yaml` / `*.yml` with `apiVersion:` + `kind:` at top level (multi-doc files separated by `---` are normal)
-- **Dockerfile**: `Dockerfile`, `Dockerfile.<variant>`, `*.dockerfile` — the IaC-level checks live here; deeper container runtime security is Category 42
 - Pulumi, Ansible, or other IaC tool configurations
 
 ### What to Search For
@@ -51,10 +50,7 @@ Static policy checks on Terraform, CloudFormation, Kubernetes manifests, and Doc
 - Missing network policies; default service account usage. A namespace with no `NetworkPolicy` restricting egress lets any pod reach the node's metadata IP (`169.254.169.254`), which on a node with an attached instance profile is the same credential-theft path
 - Secrets in plain YAML (`kind: Secret` with base64 values committed — not sealed-secrets or external-secrets)
 
-**Dockerfile:**
-- Final stage with no `USER` directive — defaults to root; root-in-container is one `cap_add` away from root-on-host
-- `RUN curl ... | sh` / `wget ... | sh` — the build trusts whatever that URL serves on every rebuild
-- `FROM image:latest` or untagged `FROM` — same Dockerfile builds different images on different days
+Dockerfile security is owned by Category 42; record detections without duplicating its Findings.
 
 ### Actually Vulnerable
 - `acl = "public-read"` on an S3 bucket containing application data
@@ -67,7 +63,6 @@ Static policy checks on Terraform, CloudFormation, Kubernetes manifests, and Doc
 - Secrets defined as plain `kind: Secret` with base64-encoded values in committed YAML
 - EC2 instance or launch template with IMDSv1 allowed (`http_tokens` unset or `"optional"`) in a workload that makes outbound requests on behalf of users — pair the finding with the Category 5 sink when one is in scope
 - Workload namespace with no egress NetworkPolicy, on a cluster whose nodes carry an instance profile
-- Dockerfile piping a remote installer into `sh` — if the domain is later bought by an attacker, every CI rebuild becomes an attack vector
 
 ### NOT Vulnerable
 - S3 bucket with `acl = "private"` and a restrictive bucket policy; deliberately public buckets (static site assets, public datasets) — often marked `# snitch-allow: public-bucket` or named `*-public-assets-*`
@@ -75,7 +70,6 @@ Static policy checks on Terraform, CloudFormation, Kubernetes manifests, and Doc
 - IAM wildcards scoped to the org's own ARNs (`Resource = "arn:aws:s3:::myaccount-internal-*"`) — wildcard within a tight scope
 - Encrypted resources with KMS key references; Terraform variables sourcing `var.db_password` from Vault or SSM
 - Kubernetes pods with `runAsNonRoot: true`, resource limits, read-only root filesystem; root-by-necessity system DaemonSets that drop capabilities
-- Multi-stage Dockerfile stages running as root before the final stage drops privilege — only the final stage matters at runtime
 - Sealed Secrets or External Secrets Operator; `.tfvars` files listed in `.gitignore`
 - `http_tokens = "required"` with `http_put_response_hop_limit = 1`, or an egress NetworkPolicy / firewall rule that blocks the metadata address — quote the argument, not the resource name
 
@@ -92,7 +86,7 @@ Static policy checks on Terraform, CloudFormation, Kubernetes manifests, and Doc
 
 ### Evidence Chain
 A finding's Evidence block must show:
-- The offending resource block / manifest snippet quoted with file:line (the exact `acl`, `cidr_blocks`, PolicyDocument, `securityContext`, or `RUN curl | sh` line)
+- The offending resource block / manifest snippet quoted with file:line (the exact `acl`, `cidr_blocks`, PolicyDocument, `securityContext`, line)
 - The resource identity and its exposure context — what the resource is (S3 bucket, security group, pod spec) and whether it is production-facing, internet-reachable, or scoped to a private VPC/sandbox
 - The absent **or ineffective** mitigation checked for. State which: a control that is *declared but not configured* is a distinct and more misleading case than one that is missing, because it reads as protection. For S3: no **effective** public-access block — the resource absent, **or** present with any of the four arguments omitted or `false`, given the provider defaults them to `false`. Likewise no KMS/`storage_encrypted`, no `runAsNonRoot`/resource limits, credentials not sourced from Vault/SSM. Quote the arguments you read, not the resource name you matched.
 - Confirmation that no `# snitch-allow: <rule-id>` exception or deliberate-public naming convention covers the resource
@@ -107,10 +101,9 @@ A finding's Evidence block must show:
 ### Files to Check
 - `*.tf`, `*.tfvars`, `terraform.tfstate` (should not be committed)
 - `*.yaml`, `*.yml` (Kubernetes manifests, CloudFormation templates)
-- `Dockerfile`, `Dockerfile.*`, `*.dockerfile`
 - `kustomization.yaml`, `helmfile.yaml`, `values.yaml`
 - `.github/workflows/*.yml` (IaC deployment steps)
 - `metadata_options` / `MetadataOptions` blocks in Terraform and CloudFormation; `NetworkPolicy` manifests
 
 ### Reference
-Walk every `*.tf` / CFN template / K8s manifest / Dockerfile against the checks above (S3 / IAM / RDS / SG / secret-in-TF for Terraform + CloudFormation; runAsRoot / privileged / host-network / no-resource-limits / latest-tag for Kubernetes; runAsRoot / curl-pipe-sh / latest-base for Dockerfile), reporting a rule ID and a per-resource fix for each. Precision is lower on subtle YAML structure and HCL interpolation, so calibrate confidence accordingly. If the project already runs a dedicated IaC scanner (tfsec, checkov, trivy), run it and reconcile against these checks rather than duplicating them.
+Walk every `*.tf` / CFN template / K8s manifest against the checks above (S3 / IAM / RDS / SG / secret-in-TF for Terraform + CloudFormation; runAsRoot / privileged / host-network / no-resource-limits / latest-tag for Kubernetes), reporting a rule ID and a per-resource fix for each. Precision is lower on subtle YAML structure and HCL interpolation, so calibrate confidence accordingly. If the project already runs a dedicated IaC scanner (tfsec, checkov, trivy), run it and reconcile against these checks rather than duplicating them.

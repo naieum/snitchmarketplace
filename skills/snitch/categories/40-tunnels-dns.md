@@ -114,6 +114,7 @@ Covers ngrok, Cloudflare (cloudflared / Workers / Wrangler), and DNS resolvers.
 - **Low**: reference-by-path patterns where the credential file's tracking status can't be verified, or dev tooling whose deployment usage is unknown — tag `needs human verification`.
 
 ### Files to Check
+- Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.
 - `**/.ngrok2/**`, `**/.ngrok/**`, `**/ngrok.yml`, `**/ngrok.conf`
 - `**/.cloudflared/**`, `**/cloudflared.yml`, `**/cloudflared.yaml`, `**/tunnel.yml`
 - `**/wrangler.toml`, `**/wrangler.jsonc`, `**/wrangler.json`

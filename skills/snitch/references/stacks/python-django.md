@@ -14,7 +14,7 @@ settings/deployment posture.
 | `subprocess(..., shell=True)` / `os.system` with input | command injection | 10 |
 | `pickle.loads` / `yaml.load` (unsafe) on untrusted data | insecure deserialization | 65 |
 | `redirect(request.GET['next'])` without allow-list | open redirect | 05 |
-| `requests.get(user_url)` server-side | SSRF / cloud-metadata | 05 / 64 |
+| `requests.get(user_url)` server-side | SSRF / cloud-metadata | 05 |
 | `lxml`/`etree` parsing untrusted XML without hardening | XXE | 49 |
 | `DEBUG = True` in production; exposed `/admin` or debug toolbar | info disclosure / debug endpoint | 51 / 12 |
 

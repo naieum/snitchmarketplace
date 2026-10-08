@@ -13,7 +13,7 @@ authZ, CSRF, CORS, headers, and rate limiting are all hand-rolled, and the class
 | `text/template` used to render HTML (no escaping) | XSS | 02 |
 | `exec.Command("sh", "-c", userInput)` / shell string-building | command injection | 10 |
 | `filepath.Join(base, userInput)` without containment check | path traversal | 29 |
-| `http.Get(userURL)` / building outbound requests from input | SSRF / cloud-metadata | 05 / 64 |
+| `http.Get(userURL)` / building outbound requests from input | SSRF / cloud-metadata | 05 |
 | `gob`/`yaml`/`json.Unmarshal` into `interface{}` from untrusted data | insecure deserialization / type confusion | 65 / 67 |
 | `regexp.MustCompile(userInput)` / catastrophic patterns | ReDoS | 61 |
 

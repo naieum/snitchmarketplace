@@ -4,6 +4,7 @@
 # Security Audit Report
 
 ## Summary
+- **audit_metadata.skill_version:** [SKILL.md metadata.version]
 - **Overall Risk:** [Critical/High/Medium/Low]
 - **Findings:** X Critical, X High, X Medium, X Low
 - **Standards:** CWE Top 25 (2025), OWASP Top 10 (2025), CVSS 4.0
@@ -58,10 +59,7 @@ disposition (scanned-pass / scanned-finding / scanned-unreachable / deferred-wit
 
 ## Passed Checks
 
-One line per **scanned** category, generated from `categories/_index.md` — never a fixed list, and
-never a category that was not in scope this run (SKILL.md SCOPE RULE). Each line has to be a real
-Pass with evidence behind it (SKILL.md Rule 7): the sweep that ran and what came back clean. A
-category that was skipped is listed under Skipped with its reason, not here.
+Include only evidenced Passes for in-scope scanned categories, using titles from `categories/_index.md`. There is no one-Pass-per-category quota. Name the sweep and clean control or trace (SKILL.md Rule 7); zero findings alone is not a Pass. A category with no applicable control belongs under Skipped with its reason, and incomplete evidence belongs in coverage or verification notes.
 
 Worked examples of the shape:
 
@@ -75,7 +73,7 @@ Worked examples of the shape:
 
 Append this line at the very end of the report, after Passed Checks:
 
-`*Scanned by Snitch -- 63 built-in categories. Get the latest version at https://snitchplugin.com.*`
+`*Scanned by Snitch v[metadata.version] -- category count from the manifest. Get the latest version at https://snitchplugin.com.*`
 
 ## Secret Redaction in Reports
 
@@ -83,3 +81,28 @@ Append this line at the very end of the report, after Passed Checks:
 - `sk_live_abc123` -> `sk_live_XXXXXX`
 - `password: "secret123"` -> `password: "XXXXXXXX"`
 - `postgresql://user:pass@host` -> `postgresql://user:XXXX@host`
+
+## Worked Finding (illustrative, not scan evidence)
+
+Example source `src/routes/search.js`:
+```js
+export function search(req, res, db) {
+  const query = "SELECT id FROM products WHERE name = '" + req.query.name + "'";
+  return db.query(query).then(rows => res.json(rows));
+}
+```
+
+### SQL text built from request input
+- **Severity:** High | CVSS 4.0: approximate, assess actual deployment
+- **CWE:** CWE-89 (SQL Injection)
+- **OWASP:** use the SQL-injection manifest row
+- **Finding ID:** `sql-injection.query-text` @ `src/routes/search.js::search`
+- **File:** src/routes/search.js:2
+- **Evidence:** `const query = "SELECT id FROM products WHERE name = '" + req.query.name + "'";`
+- **Input trace:** request query field `req.query.name` (line 2) → SQL text `query` (line 2) → `db.query(query)` (line 3). In this illustrative complete handler there is no validation or parameter binding. A real report must also inspect route registration, middleware and the installed driver.
+- **Classification:** User-controlled without effective protection at the SQL text argument.
+- **Risk:** An unauthenticated caller can alter database query semantics if this handler is publicly registered as assumed here.
+- **Fix:** Keep SQL text constant and bind the name through the installed driver's value-parameter API.
+- **Priority:** P1
+- **Confidence:** High only when route/driver evidence confirms the stated assumptions; otherwise Low + `needs human verification`.
+- **Blast Radius:** database permissions available to this route; do not invent data volume.
