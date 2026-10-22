@@ -10,7 +10,7 @@
       "name": "snitch",
       "source": "./skills/snitch",
       "description": "Is your AI-written code secure? Scans it for real vulnerabilities and proves each one with file and line evidence. |",
-      "version": "9.8.0",
+      "version": "9.9.0",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },

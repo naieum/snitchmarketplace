@@ -7,6 +7,7 @@ Software composition analysis (SCA) and dependency resolution checks. Code revie
 - Manifests: `package.json`, `pyproject.toml`, `setup.py`, `requirements.txt`, `Cargo.toml`, `go.mod`, `Gemfile`, `pom.xml`, `build.gradle`, `composer.json`, `*.csproj`
 - Lockfiles: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `Cargo.lock`, `go.sum`, `Gemfile.lock`, `composer.lock`, `packages.lock.json`, `gradle.lockfile`, `bun.lock`, `bun.lockb`, `deno.lock`
 - CI/CD dependency installation steps; project metadata that pins transitive versions
+- Runtime pins: `.nvmrc`, `.node-version`, `.tool-versions`, `package.json` `engines` / `volta`, `composer.json` `require.php`, `.php-version`, `.python-version`, `runtime.txt`, `.ruby-version`, the `go` directive in `go.mod`, `Dockerfile` `FROM node:` / `FROM php:` / `FROM python:` / `FROM ruby:` lines, CI setup actions (`actions/setup-node` `node-version`, the PHP setup action's `php-version`), and platform runtime fields (`vercel.json`, `netlify.toml`, `fly.toml`, `app.yaml`, `serverless.yml`)
 
 ### Active Audit Step (REQUIRED)
 Run the appropriate audit command for the project's package manager. This gives authoritative CVE data — do not skip it:
@@ -63,6 +64,7 @@ Parse the output and report:
 - Production manifest using `latest` or `*` ranges with no lockfile committed
 - Unconstrained `requirements.txt` (bare package names, no `--hash`)
 - A lockfile pinning a yanked or deprecated package with a successor available
+- The runtime itself pinned to an end-of-life line, or to an exact version below its line's latest security release (see Runtime version below)
 
 ### NOT Vulnerable
 - Lockfile present and committed; versions outside any published vulnerable range
@@ -71,9 +73,11 @@ Parse the output and report:
 - Intentional transitive pins via `overrides` / `resolutions` in the manifest
 - Internal / forked packages where the org maintains its own security review
 - Package manager audit returns zero Critical/High findings
+- Runtime pinned to a supported line at or above that line's latest security release, with the deployed pin agreeing with the local one
 
 ### Context Check
 1. Is the lockfile committed to the repository?
+2. Which runtime line is the project pinned to, where is the deployed pin (Dockerfile, CI, platform config), and is that line still receiving security releases?
 3. Is the outdated package a dev-only dependency or shipped to production?
 4. Does the project run automated dependency auditing (`npm audit` / `pip-audit` / `cargo audit` / equivalent) in CI?
 5. Are version ranges constrained (`^1.2.3`, `~1.2.3`, or pinned) or open-ended (`*`, `latest`)?
@@ -134,6 +138,47 @@ vs:
 - **Reachable:** NO — project imports axios but never uses interceptors
 - **Severity:** Informational (unreachable)
 ```
+
+### Runtime version — the dependency no lockfile lists
+
+`npm audit`, `pip-audit`, `composer audit` and the rest audit packages. None of them audits the runtime
+the packages run on. A project with a clean audit output can still run on a Node.js, PHP, Python,
+Ruby, Go or Java line that stopped receiving security releases, or on a supported line pinned below
+its latest security release — and a runtime bug reachable from an unauthenticated request (a
+decompression bug in `fetch()`, a request-parsing bug in the web SAPI) is a vulnerability in every
+route of the application at once. Say in the report that the package audit does not cover this, then
+check it.
+
+**Resolve status from the live schedule, never from a number written here.** Read the runtime's own
+release schedule (the Node.js release schedule, the PHP supported-versions page, and their equivalents;
+a community end-of-life tracker is a cross-check, not a source) and record the date you read it in the
+Evidence block. Where the network is unavailable, report the pinned line and say its status was not
+checked; do not guess. The same rule as package thresholds applies: names age well, numbers do not.
+
+Read every pin, then decide which one is **deployed**. A `.nvmrc` governs laptops; the `Dockerfile`
+`FROM` line, the CI setup action, or the platform runtime field governs production. Severity follows
+the deployed pin. Where the pins disagree, report that as its own finding — the one that is tested is
+not the one that runs.
+
+- **End-of-life line** (no further security releases for that line) → **High**. The fix is a line
+  migration, not a version bump; say so. Raise to Critical when a currently published advisory for
+  that runtime is reachable from unauthenticated input in this project.
+- **Supported line, exact pin below its latest security release** → **High** when a fixed advisory is
+  reachable from untrusted input (outbound `fetch()` to an attacker-influenced URL, decompression of
+  untrusted bytes, TLS hostname checks on user-supplied hosts, request parsing in a web SAPI);
+  **Medium** otherwise. Cite the advisory and the fixed version from the schedule you read.
+- **Major-only tag on a supported line** (`FROM node:24-alpine`, `node-version: 24`) → not a currency
+  finding; the patch level resolves at build time. Check how: a cached base image keeps the old
+  patch release until something pulls, so a CI build without `docker pull` / `docker build --pull`
+  is still on whatever it pulled last. Category 42 owns the reproducibility side of an unpinned tag.
+- **Pins disagree** (`.nvmrc` on one line, `Dockerfile` on another) → **Medium**, in addition to
+  whatever the deployed pin earns on its own.
+- **No pin anywhere** → report as a gap under Context Check 2; it is not a vulnerability by itself.
+
+Evidence for a runtime finding: the pin quoted with file:line, which surface it governs (deployed or
+local), the line's status and the latest security release as read from the schedule with the date
+read, and — for a High — the import or call site that makes the runtime's advisory reachable, or an
+explicit "reachability not established" with the severity held at Medium.
 
 ### Supply-chain ownership
 

@@ -19,6 +19,7 @@ framework auto-protections aren't flagged as bugs.
 | `yaml.load` (unsafe), `node-serialize`/`unserialize` | insecure deserialization | 65 |
 | `new RegExp(userInput)` / catastrophic patterns | ReDoS | 61 |
 | outbound `fetch`/`axios`/`http.get` to a constructed URL | SSRF / cloud-metadata | 05 |
+| `.nvmrc`, `engines.node`, `FROM node:` in the Dockerfile, `node-version` in CI | runtime on an end-of-life line, or below its latest security release | 27 |
 
 ## Framework auto-protections (do NOT flag these)
 

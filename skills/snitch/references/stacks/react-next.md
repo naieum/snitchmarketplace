@@ -17,6 +17,7 @@ route handlers, Server Actions) which is real backend code.
 | Next API routes / route handlers: SQL, `fetch(userURL)`, `fs` path, `exec` | SQLi / SSRF / path / cmdi | 01 / 05 / 29 / 10 |
 | Route-handler / API input used without validation | input validation | 30 / 44 |
 | `redirect(userInput)` / `NextResponse.redirect` to user URL | open redirect | 05 |
+| `.nvmrc`, `engines.node`, `FROM node:` in the Dockerfile, the platform's Node runtime setting | runtime on an end-of-life line, or below its latest security release | 27 |
 
 ## Framework auto-protections (do NOT flag these)
 

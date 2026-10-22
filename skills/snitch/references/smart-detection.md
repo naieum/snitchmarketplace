@@ -114,8 +114,8 @@ Found Keywords: `fips`, `fips140`, `nist`, `cipher`, `tls_min`, `openssl`:
 Found Keywords: `iso27001`, `fedramp`, `cmmc`, `govcloud`, `cui`, `nist800`, `ato`:
 - Add Category 35 (Governance Certifications)
 
-Found missing/stale lockfiles, direct dependency open ranges (`*`, `latest`, `>=`), or a requested advisory audit:
-- Add Category 27 (Dependency Vulnerabilities)
+Found missing/stale lockfiles, direct dependency open ranges (`*`, `latest`, `>=`), a requested advisory audit, or a runtime pin (`.nvmrc`, `.node-version`, `.tool-versions`, `engines` in `package.json`, `require.php` in `composer.json`, `FROM node:` / `FROM php:` / `FROM python:` / `FROM ruby:` in a Dockerfile, a runtime field in platform config):
+- Add Category 27 (Dependency Vulnerabilities, including the runtime line)
 
 Found any auth/database/API route package (`next-auth`, `@clerk/nextjs`, `@auth0/nextjs-auth0`, `@prisma/client`, `drizzle-orm`, `express`, `fastify`):
 - Add Category 28 (Authorization & Access Control / IDOR)

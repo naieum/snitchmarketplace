@@ -15,7 +15,8 @@
 - Copying entire build context (`COPY . .` without `.dockerignore`)
 - Multi-stage build issues (dev dependencies in production stage)
 - Privileged container flags in docker-compose (`privileged: true`)
-- Insecure or outdated base images
+- Insecure or outdated base images. A base image on an end-of-life runtime line (`FROM node:<eol major>`, `FROM php:<eol minor>`) is a runtime finding: route the line's status to Category 27 (runtime version), which reads the live release schedule; this category keeps the pinning and reproducibility side
+- A pinned major tag rebuilt from a cached base image: without `docker pull` or `docker build --pull` in the build step, a rebuild keeps whatever patch release was pulled last, so "we rebuild on every deploy" does not by itself pick up a runtime security release
 - Package-manager cache handling, **per manager — the flags are not interchangeable. Match the manager to the base image's distro before rating; `apk` in a Debian image is a build break, not a finding**:
   - `apk add` without `--no-cache` (Alpine)
   - `apt-get` split across separate `RUN` instructions, or without `rm -rf /var/lib/apt/lists/*` (Debian/Ubuntu). **`apt-get` has no `--no-cache` flag** — passing one is a build error, so never recommend it
@@ -42,7 +43,7 @@ nowhere.
 - `apt-get update` and `apt-get install` in **separate** `RUN` instructions — layer caching then serves a months-old index on rebuild. That is the real staleness problem and it is a different rule from cache flags. `update && install --no-install-recommends && rm -rf /var/lib/apt/lists/*` chained in one `RUN` is correct and must not be flagged
 
 ### NOT Vulnerable
-- `FROM node:20-alpine` or other pinned version tags
+- A pinned version tag on a currently supported runtime line (`FROM node:<major>.<minor>.<patch>-alpine` or a digest). Pinning is this category's Pass; whether the pinned line is still supported is Category 27's question, and a pinned tag on an end-of-life line is a Pass here and a Finding there
 - `USER node` or `USER 1001` directive present after installing dependencies
 - Multi-stage build with clean production stage (only production deps copied)
 - `.dockerignore` excludes `.env`, `.git`, `node_modules`, `*.md`
