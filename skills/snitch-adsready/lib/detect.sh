@@ -113,6 +113,8 @@ _det_pixel_libs() {
     [[ "$(_det_pkg_has '"react-tiktok-pixel"')" == "1" ]] && out+=("react-tiktok-pixel")
     [[ "$(_det_pkg_has '"react-snapchat-pixel"')" == "1" ]] && out+=("react-snapchat-pixel")
     [[ "$(_det_pkg_has '"react-pinterest-tag"')" == "1" ]] && out+=("react-pinterest-tag")
+    [[ "$(_det_pkg_has '"posthog-js"')" == "1" ]] && out+=("posthog-js")
+    [[ "$(_det_pkg_has '"posthog-node"')" == "1" ]] && out+=("posthog-node")
   fi
   printf '%s' "$(_det_dedupe_to_json "${out[@]+"${out[@]}"}")"
 }
@@ -133,8 +135,10 @@ _det_pixel_snippets() {
   [[ "$(_det_src_has 'pintrk\(')" == "1" ]] && out+=("pinterest-tag")
   [[ "$(_det_src_has 'rdt\(')" == "1" ]] && out+=("reddit-pixel")
   [[ "$(_det_src_has 'snaptr\(')" == "1" ]] && out+=("snapchat-pixel")
+  [[ "$(_det_src_has 'oaiq\(|bzrcdn\.openai\.com')" == "1" ]] && out+=("openai-pixel")
+  [[ "$(_det_src_has 'posthog\.init\(|i\.posthog\.com')" == "1" ]] && out+=("posthog")
   [[ "$(_det_src_has 'apple-itunes-app')" == "1" ]] && out+=("apple-itunes-meta")
-  [[ "$(_det_src_has "gtag\\('consent'")" == "1" ]] && out+=("consent-mode")
+  [[ "$(_det_src_has "gtag\\([[:space:]]*[\"']consent[\"']")" == "1" ]] && out+=("consent-mode")
   [[ "$(_det_src_has 'dataLayer\.push')" == "1" ]] && out+=("data-layer")
   printf '%s' "$(_det_dedupe_to_json "${out[@]+"${out[@]}"}")"
 }

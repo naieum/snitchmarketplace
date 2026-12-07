@@ -31,7 +31,7 @@ ads-ready: thin ad-platform tool surface. Agent orchestrates synthesis.
 Read tools (JSON on stdout):
   doctor                              env health (curl, jq, lighthouse, PSI, per-platform auth)
   detect                              cwd signals: stacks, pixel libs, consent libs, verticals
-  state site <url> [slice]            site fetch + parse for ALL 10 platforms.
+  state site <url> [slice]            site fetch + parse for ALL 11 platforms.
                                       slices: digest|html|headers|pixels|consent|
                                               structured-data|robots|sitemap|ads-txt|
                                               lead-capture|full
@@ -39,7 +39,7 @@ Read tools (JSON on stdout):
   state lighthouse <url>              lighthouse CLI JSON if installed; PSI fallback otherwise
   state platform <name> [account-id]  per-platform Marketing API state.
                                       <name>: google|meta|microsoft|linkedin|tiktok|x|
-                                              pinterest|reddit|snapchat|apple
+                                              pinterest|reddit|snapchat|apple|openai
   state gsc [property]                Search Console state if GOOGLE_GSC_AUTH set
   analytics ga4 <property-id>         GA4 Data API report if GA4_AUTH set
   fit-matrix [stack]                  per-stack ads-readiness verdict
@@ -73,7 +73,8 @@ Env (all optional):
   PINTEREST_ADS_*              Pinterest API
   REDDIT_ADS_*                 Reddit Ads API
   SNAPCHAT_ADS_*               Snap Marketing API
-  APPLE_SEARCH_ADS_*           Apple Search Ads API (JWT)
+  OPENAI_ADS_API_KEY           OpenAI (ChatGPT ads) Advertiser API — not OPENAI_API_KEY
+  APPLE_ADS_*                  Apple Ads Platform API (JWT; replaces Campaign Management API v5, sunset 2027-01-26)
 EOF
 }
 

@@ -1,6 +1,6 @@
 # Setup — Security headers (ads-aware)
 
-Walkthrough for `setup security-headers`. Goal: emit a CSP allowlist covering the 10 ad platforms' script + iframe + img domains, plus HSTS, X-Frame, Referrer-Policy, Permissions-Policy.
+Walkthrough for `setup security-headers`. Goal: emit a CSP allowlist covering the supported ad platforms' script + iframe + img + connect domains, plus HSTS, X-Frame, Referrer-Policy, Permissions-Policy.
 
 ## Pre-checks
 
@@ -32,6 +32,11 @@ The apply step:
 - The CSP allows scripts **by nonce**, not `'unsafe-inline'`: replace `{{NONCE}}` with a
   per-request value from your edge layer and stamp the same value on each inline pixel tag.
   Without that, the inline snippets are blocked. The tool warns about this on every run.
+- **Regional Google domains** can't be wildcarded: Google's CSP guide requires each
+  `https://www.google.<TLD>` listed individually in `img-src` and `connect-src` for every market
+  served outside `.com`. The tool's final warning repeats this.
+- Google tag gateway serves the Google tag from your own host, so `'self'` covers it; the tag's
+  outbound Google hosts still need the entries above.
 
 ### 2. Customize CSP for your CMP (manual)
 
@@ -39,7 +44,7 @@ The apply step:
 |---|---|
 | OneTrust | `https://cdn.cookielaw.org`, `https://*.onetrust.com` |
 | Cookiebot | `https://consent.cookiebot.com`, `https://*.cookiebot.com` |
-| CookieYes | `https://cdn-cookieyes.com` |
+| CookieYes | `https://cdn-cookieyes.com`, `https://*.cookieyes.com` (connect-src) |
 | Klaro | self-hosted; just `'self'` covers it |
 | Termly | `https://app.termly.io` |
 | Osano | `https://cmp.osano.com` |
@@ -50,8 +55,8 @@ For maximum CSP strictness (no `'unsafe-inline'`), every inline `<script>` needs
 
 | Stack | Where to generate |
 |---|---|
-| Next.js | Edge middleware (`middleware.ts`) — `crypto.randomUUID()`, set `x-nonce` header, read in layout |
-| SvelteKit | `hooks.server.ts` — same pattern |
+| Next.js 16 | `proxy.ts` — generate the nonce, set it on the request as `x-nonce` and in the request `Content-Security-Policy`; Next stamps it on its own scripts. Nonce pages render dynamically: static optimization and ISR are disabled, Partial Prerendering is incompatible |
+| SvelteKit | built-in `kit.csp` (`mode: 'auto'` — hashes for prerendered pages, nonces for dynamic ones) with `%sveltekit.nonce%` in `app.html` |
 | Cloudflare Workers / Pages | Pages Functions or Worker handler — generate, write to `x-nonce`, inject via HTML transform |
 | WordPress | Filter `wp_head` to inject nonces; pair with `.htaccess` CSP |
 
@@ -73,7 +78,7 @@ Iterate. Most sites need 2-3 CSP refinements after first deploy.
 | Tool | URL | Target |
 |---|---|---|
 | securityheaders.com | https://securityheaders.com/ | A or A+ |
-| Mozilla Observatory | https://observatory.mozilla.org/ | 90+ score |
+| Mozilla Observatory | https://developer.mozilla.org/en-US/observatory | 90+ score |
 | HSTS Preload | https://hstspreload.org/ | "Eligible", then submit |
 
 ### 6. Re-run state site (auto)
@@ -91,7 +96,8 @@ booleans — a non-null value is the evidence.
 ## Trade-offs
 
 - **`unsafe-eval`**: Some pixels (Meta historically) need it. Avoid where possible. If unavoidable, gate behind a per-page CSP override.
-- **`unsafe-inline`**: Required if you can't generate nonces. Less strict but functional. Many sites ship `'unsafe-inline'` indefinitely.
+- **`unsafe-inline`**: Required if you can't generate nonces or hashes. Less strict but functional. Many sites ship `'unsafe-inline'` indefinitely.
+- **Nonce vs. hash on landing pages**: a nonce makes every page dynamic, which costs the page speed paid traffic lands on. For static landing pages prefer hashes of the inline pixel snippets (Next.js offers experimental hash-based CSP via Subresource Integrity).
 - **report-uri / report-to**: Add a CSP violation reporting endpoint to monitor rejected loads (custom or Report URI service free tier).
 
 ## Common mistakes

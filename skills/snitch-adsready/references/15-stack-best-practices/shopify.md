@@ -11,15 +11,28 @@ Shopify has first-party native marketing apps for the major platforms:
 | TikTok | TikTok app | Pixel + Events API |
 | Microsoft | Microsoft Channel | UET + offline conversions |
 | Pinterest | Pinterest channel | Tag + Catalog |
-| Snapchat | Snap App | Pixel + CAPI |
+| Snapchat | Snapchat Ads | Pixel + CAPI |
+| Reddit | Reddit Ads | Pixel + CAPI |
 
 Use these BEFORE the manual snippet path. They handle pixel install, CAPI signing, and product-feed sync automatically.
 
 ## Web Pixel API (modern path)
 
-Since 2023, Shopify enforces sandboxed Web Pixels — pixels run in a Web Worker / iframe and can't read DOM directly. Themes can no longer hand-edit `theme.liquid` for tracking.
+Web pixels (app pixels and custom pixels under Settings → Customer events) run sandboxed and
+can't read the DOM directly. They are the only tracking path on checkout, Thank you and Order
+status pages, which no longer run custom scripts. `theme.liquid` still accepts storefront tags,
+but script tags injected by apps are being retired:
 
-Custom pixels: Settings → Customer Events → Add custom pixel. Customer privacy preferences (Shopify's CMP analog) gate when the pixel runs.
+| What | Deadline |
+|---|---|
+| Script tags on the Order status page | stopped running 2026-08-26 |
+| Storefront `ScriptTag` create / update | blocked after 2026-10-01 |
+| Storefront script tags | stop running 2027-03-01 — migrate to theme app extensions or web pixels |
+
+Finding: an app or custom code still relying on `ScriptTag` for storefront tracking, quoted at
+`file:line` or from the app list — it goes dark on 2027-03-01.
+
+Custom pixels: Settings → Customer events → Add custom pixel. Customer privacy preferences (Shopify's CMP analog) gate when the pixel runs.
 
 ```js
 analytics.subscribe("checkout_completed", (event) => {
@@ -36,10 +49,10 @@ analytics.subscribe("checkout_completed", (event) => {
 
 ## Hydrogen (headless Shopify)
 
-Hydrogen is React-based, builds on Remix. For Hydrogen sites:
+Hydrogen is React-based and runs on React Router 7 (it moved off Remix in 2025). For Hydrogen sites:
 - Pixel install in `app/root.tsx` head.
-- CAPI in `app/routes/api.capi.$platform.tsx` actions.
-- Customer privacy preferences from `useShopifyCookies()`.
+- CAPI in a resource-route action (e.g. `app/routes/api.capi.$platform.tsx`).
+- Consent: `<Analytics.Provider consent={…}>` loads Shopify's Customer Privacy API; current Hydrogen no longer ships `useShopifyCookies()`.
 
 ## CWV
 
@@ -49,7 +62,7 @@ Standard Shopify themes (Dawn, Sense, Refresh) score 80-95 on Lighthouse. CWV fa
 2. High-resolution hero images without `loading="eager"` + `fetchpriority="high"`.
 3. Dawn theme's font loading — preload primary weight.
 
-Hydrogen scores higher (React + Remix + Vite).
+A Hydrogen build can score higher, but measure it — the framework guarantees nothing.
 
 ## Server-side CAPI on Shopify
 
@@ -57,7 +70,10 @@ You don't need to roll your own — Shopify's Marketing apps include CAPI. For c
 
 ## ads.txt + structured data
 
-Shopify hosts `ads.txt` natively — Settings → Domains → Manage ads.txt. Drop entries from `templates/ads-txt-entries.template.txt`.
+Shopify documents no native ads.txt setting. The common workaround (not a documented Shopify
+feature — verify the result with `state site <url> ads-txt`) is to upload the file under
+Content → Files and add a URL redirect from `/ads.txt` to it; the ads.txt spec allows one redirect hop. Only publishers need
+it — see `08-ads-txt.md`.
 
 Themes ship `Product` + `Offer` schema by default — that is the block a shopping feed reads, so
 confirm it renders real price and availability on the product template. Organization, WebSite,
@@ -66,4 +82,6 @@ ad platform: **call the Skill tool with "snitch-marketing"** for those.
 
 ## Verification
 
-`bash ads-ready.sh state site <url>`. Shopify pixel diagnostics live at Settings → Customer Events → each pixel's status.
+`bash ads-ready.sh state site <url>`. Shopify pixel diagnostics live at Settings → Customer events → each pixel's status.
+
+- Script tag deprecation: https://shopify.dev/docs/apps/build/online-store/script-tag-deprecation

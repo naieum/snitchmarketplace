@@ -1,28 +1,50 @@
 # Meta Conversions API — Python stub.
 # Hashes PII with SHA-256, computes appsecret_proof (HMAC-SHA256), POSTs to Graph API events endpoint.
-# Pair with the client-side fbq pixel's eventID to deduplicate.
+# Pair with the client-side fbq pixel's eventID to deduplicate: CAPI event_id == fbq eventID (4th arg)
+# and event_name == the fbq event; duplicates are dropped within 48h of the first event.
+# No-code alternatives: one-click "Conversions API with Meta" in Events Manager, or the Conversions API
+# Gateway. Meta's open-source Parameter Builder library (bundled in Business SDK v26+) builds fbc / fbp / IP
+# and normalizes PII — prefer it when your stack has it.
+# Reference: https://developers.facebook.com/docs/marketing-api/conversions-api/
 #
 # Env vars (NEVER commit):
 #   META_PIXEL_ID
 #   META_ACCESS_TOKEN
 #   META_APP_SECRET
 #   META_TEST_EVENT_CODE   optional
+#   META_LDU               optional, "1" to send Limited Data Use (US state privacy laws)
 
 import hashlib
 import hmac
 import os
+import re
 import time
 from typing import Any
 
 import requests
 
-# Graph API version. Override with META_GRAPH_VERSION; bump it when your pinned
-# version nears its expiry (https://developers.facebook.com/docs/graph-api/changelog).
-META_GRAPH_VERSION = os.environ.get("META_GRAPH_VERSION", "v26.0")
+# Marketing API version (covers CAPI). Override with META_GRAPH_VERSION. Marketing API versions last
+# about a year and ship about every four months — re-pin at each release.
+# https://developers.facebook.com/docs/marketing-api/marketing-api-changelog
+META_GRAPH_VERSION = os.environ.get("META_GRAPH_VERSION", "v27.0")
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _norm_email(e):
+    return e.strip().lower() if e else ""
+
+
+def _norm_phone(p):
+    """Digits only, country code included, no leading zeros."""
+    return re.sub(r"\D", "", p).lstrip("0") if p else ""
+
+
+def _fbc_from_click_id(fbclid):
+    """fb.1.<ms>.<fbclid> — used when the _fbc cookie is missing (fbclid is case-sensitive)."""
+    return f"fb.1.{int(time.time() * 1000)}.{fbclid}" if fbclid else None
 
 
 def appsecret_proof(token: str, secret: str) -> str:
@@ -40,6 +62,8 @@ def send_meta_capi_event(
     user_agent: str | None = None,
     fbc: str | None = None,
     fbp: str | None = None,
+    fbclid: str | None = None,
+    external_id: str | None = None,
     custom_data: dict | None = None,
 ) -> dict[str, Any]:
     pixel_id = os.environ.get("META_PIXEL_ID")            # {{PLACEHOLDER}}
@@ -54,10 +78,13 @@ def send_meta_capi_event(
         params["appsecret_proof"] = appsecret_proof(access_token, app_secret)
 
     user_data = {}
-    if email: user_data["em"] = [sha256(email)]
-    if phone: user_data["ph"] = [sha256(phone)]
-    if ip: user_data["client_ip_address"] = ip
+    em, ph = _norm_email(email), _norm_phone(phone)
+    if em: user_data["em"] = [_sha256_hex(em)]          # never hash an empty string
+    if ph: user_data["ph"] = [_sha256_hex(ph)]
+    if external_id and external_id.strip(): user_data["external_id"] = [_sha256_hex(external_id.strip())]
+    if ip: user_data["client_ip_address"] = ip          # required for website events
     if user_agent: user_data["client_user_agent"] = user_agent
+    fbc = fbc or _fbc_from_click_id(fbclid)
     if fbc: user_data["fbc"] = fbc
     if fbp: user_data["fbp"] = fbp
 
@@ -70,6 +97,9 @@ def send_meta_capi_event(
         "user_data": user_data,
         "custom_data": custom_data or {},
     }]
+    if os.environ.get("META_LDU") == "1":
+        # 0/0 lets Meta geolocate; pixel side: fbq('dataProcessingOptions', ['LDU'], 0, 0) before fbq('init').
+        data[0].update({"data_processing_options": ["LDU"], "data_processing_options_country": 0, "data_processing_options_state": 0})
     body = {"data": data}
     if test_code:
         body["test_event_code"] = test_code
@@ -97,6 +127,8 @@ def handle_conversion(payload: dict) -> dict:
         user_agent=payload.get("user_agent"),
         fbc=payload.get("fbc"),
         fbp=payload.get("fbp"),
+        fbclid=payload.get("fbclid"),
+        external_id=payload.get("external_id"),
         custom_data={
             "value": payload.get("value"),
             "currency": payload.get("currency"),

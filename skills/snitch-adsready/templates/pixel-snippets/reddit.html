@@ -1,5 +1,8 @@
-<!-- Reddit Pixel — https://business.reddithelp.com/s/article/install-the-reddit-pixel-on-your-website -->
-<!-- Replace {{REDDIT_PIXEL_ID}} (advertiser id, e.g., a2_xxxxxxxxxxxx). -->
+<!-- Reddit Pixel — https://business.reddithelp.com/s/article/reddit-pixel -->
+<!-- Replace {{REDDIT_PIXEL_ID}} (pixel id from Events Manager). -->
+<!-- Consent: Reddit documents no consent call — render this whole snippet only after the CMP's
+     marketing category is granted. For CAPI dedup, pass the same conversionId you send server-side:
+     rdt('track', 'Purchase', { conversionId: '<order-id>', currency: 'USD', value: 99.0 }); -->
 <script>
   !function(w,d){if(!w.rdt){var p=w.rdt=function(){p.sendEvent?p.sendEvent.apply(p,arguments):p.callQueue.push(arguments)};p.callQueue=[];var t=d.createElement("script");t.src="https://www.redditstatic.com/ads/pixel.js",t.async=!0;var s=d.getElementsByTagName("script")[0];s.parentNode.insertBefore(t,s)}}(window,document);
 

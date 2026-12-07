@@ -72,7 +72,7 @@ platform_state() {
       platform: "tiktok",
       account: { advertiser_id: $adv },
       campaigns: $campaigns,
-      conversion_goals: { pixels: $pixels, note: "Standard events (CompletePayment, Purchase, AddToCart, etc.) reported via /pixel/event/stats/." },
+      conversion_goals: { pixels: $pixels, note: "Standard events (Purchase, Lead, AddToCart, etc.; CompletePayment/SubmitForm renamed to Purchase/Lead in 2025) reported via /pixel/event/stats/." },
       audiences: $audiences,
       attribution: { default_window: "7d_click_1d_view", note: "Configure in TikTok Ads Manager > Account Settings > Attribution." },
       hint: "for full state, run: state platform tiktok full"
@@ -88,8 +88,8 @@ platform_pixel_signals() {
     "library": "analytics\\.tiktok\\.com/i18n/pixel/events\\.js",
     "ttq_global": "ttq\\s*=\\s*window\\.ttq"
   },
-  "consent_partner": true,
-  "consent_method": "ttq.load with disableAutoPageView, gate via cookie consent. Supports Limited Data Use (LDU) flag for CCPA."
+  "consent_partner": false,
+  "consent_method": "ttq.holdConsent() before ttq.load(), then ttq.grantConsent() / ttq.revokeConsent(). Events API supports a limited_data_use flag (US state laws)."
 }
 JSON
 }

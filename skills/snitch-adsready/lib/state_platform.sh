@@ -10,15 +10,15 @@ run_state_platform() {
   local ts; ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
   if [[ -z "$name" ]]; then
-    printf '{"error":"state platform requires a platform name","code":"E_USAGE","valid":["google","meta","microsoft","linkedin","tiktok","x","pinterest","reddit","snapchat","apple"],"remediation":"usage: state platform <name> [account-id]"}\n' >&2
+    printf '{"error":"state platform requires a platform name","code":"E_USAGE","valid":["google","meta","microsoft","linkedin","tiktok","x","pinterest","reddit","snapchat","apple","openai"],"remediation":"usage: state platform <name> [account-id]"}\n' >&2
     return 2
   fi
 
   case "$name" in
-    google|meta|microsoft|linkedin|tiktok|x|pinterest|reddit|snapchat|apple)
+    google|meta|microsoft|linkedin|tiktok|x|pinterest|reddit|snapchat|apple|openai)
       ;;
     *)
-      printf '{"error":"unknown platform","code":"E_USAGE","got":"%s","valid":["google","meta","microsoft","linkedin","tiktok","x","pinterest","reddit","snapchat","apple"]}\n' "$name" >&2
+      printf '{"error":"unknown platform","code":"E_USAGE","got":"%s","valid":["google","meta","microsoft","linkedin","tiktok","x","pinterest","reddit","snapchat","apple","openai"]}\n' "$name" >&2
       return 2 ;;
   esac
 

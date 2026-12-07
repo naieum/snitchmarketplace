@@ -1,0 +1,94 @@
+// OpenAI (ChatGPT ads) Conversions API — Node.js stub.
+// POST https://bzr.openai.com/v1/events?pid=<PIXEL-ID>, Authorization: Bearer <Conversions API key>.
+// The Conversions API key (Ads Manager → Conversions tab, or POST /v1/conversions/api_keys) is NOT the
+// Advertiser API key and NOT the general OPENAI_API_KEY. Send from your server only.
+// Reference: https://developers.openai.com/ads/conversions-api
+//
+// Env vars (NEVER commit):
+//   OPENAI_PIXEL_ID              the data source's Pixel ID (same one the browser Pixel uses)
+//   OPENAI_CONVERSIONS_API_KEY   Conversions API key for the same ad account
+//
+// Dedup: reuse the browser Pixel's event_id as `id` (same Pixel ID + event name); OpenAI keeps the first
+// event it receives for a key. The API does NOT capture `oppref` for you — read it from the landing URL or
+// the __oppref cookie and pass it through; pass the __obref cookie as user.obref (unhashed).
+// Adapt the route export to your framework (Express / Fastify / Hono / Next API).
+
+import crypto from "node:crypto";
+
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+// OpenAI normalization: email trim + lowercase; phone digits with country code, no leading "+" or zeros (8–15 digits).
+const normEmail = (e) => (e ? String(e).trim().toLowerCase() : null);
+const normPhone = (p) => {
+  if (!p) return null;
+  const digits = String(p).replace(/[\s().-]/g, "").replace(/^\+/, "").replace(/^0+/, "");
+  return /^\d{8,15}$/.test(digits) ? digits : null;
+};
+const hashList = (v) => (v ? [sha256Hex(v)] : undefined);
+
+/**
+ * @param {object} e
+ * @param {string} e.id            dedup key — the browser Pixel's event_id (e.g. the order id)
+ * @param {string} e.type          order_created | lead_created | registration_completed | checkout_started |
+ *                                 items_added | contents_viewed | page_viewed | subscription_created |
+ *                                 trial_started | appointment_scheduled | custom
+ * @param {object} e.data          { type: "contents"|"customer_action"|"plan_enrollment"|"custom", amount (int minor units), currency, contents[] }
+ */
+export async function sendOpenAiConversion(e, { validateOnly = false } = {}) {
+  const pixelId = process.env.OPENAI_PIXEL_ID;               // {{PLACEHOLDER}}
+  const apiKey = process.env.OPENAI_CONVERSIONS_API_KEY;     // {{PLACEHOLDER}}
+  if (!pixelId || !apiKey) throw new Error("OPENAI_PIXEL_ID and OPENAI_CONVERSIONS_API_KEY must be set");
+  if (!e.id) throw new Error("id is required — reuse the Pixel's event_id so the pair dedupes");
+  const ts = e.timestampMs ?? Date.now();
+  if (Date.now() - ts > 7 * 24 * 3600 * 1000) throw new Error("timestamp_ms must be within the last 7 days");
+
+  const user = Object.fromEntries(Object.entries({
+    emails_sha256: hashList(normEmail(e.email)),
+    phone_numbers_sha256: hashList(normPhone(e.phone)),
+    external_ids_sha256: e.externalId ? [sha256Hex(String(e.externalId).trim())] : undefined,
+    obref: e.obref,                 // __obref cookie, unhashed
+    ip_address: e.ipAddress,
+    user_agent: e.userAgent
+  }).filter(([, v]) => v));
+
+  const event = {
+    id: String(e.id),
+    type: e.type,
+    ...(e.type === "custom" ? { custom_event_name: e.customEventName } : {}),
+    timestamp_ms: ts,
+    action_source: e.actionSource || "web",
+    ...(e.sourceUrl ? { source_url: e.sourceUrl } : {}),   // required when action_source is "web"
+    ...(e.oppref ? { oppref: e.oppref } : {}),             // pass unmodified
+    ...(Object.keys(user).length ? { user } : {}),
+    data: e.data
+  };
+  const res = await fetch(`https://bzr.openai.com/v1/events?pid=${encodeURIComponent(pixelId)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ validate_only: validateOnly, events: [event] }) // ≤ 1,000 per batch; one bad event fails the batch
+  });
+  if (!res.ok) throw new Error(`OpenAI Conversions API failed ${res.status}: ${await res.text()}`);
+  return { ok: true };
+}
+
+// Express/Hono/Fastify-shaped handler — call after the order commits, only for visitors whose
+// measurement consent your CMP recorded (stop forwarding __obref when consent is revoked).
+export async function handleConversion(req, res) {
+  try {
+    const b = req.body || {};
+    await sendOpenAiConversion({
+      id: b.event_id || b.order_id,
+      type: b.event_type || "order_created",
+      sourceUrl: b.page_url,
+      oppref: b.oppref,
+      obref: b.obref,
+      email: b.email,
+      phone: b.phone,
+      ipAddress: req.ip,
+      userAgent: req.headers?.["user-agent"],
+      data: { type: "contents", amount: b.amount_minor, currency: b.currency || "USD" }
+    });
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: String(err?.message || err) });
+  }
+}

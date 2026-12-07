@@ -66,21 +66,25 @@ The Cloudflare adapter targets Workers — same edge-runtime caveat: use Web Cry
 
 ## CSP
 
-`hooks.server.ts` for headers + per-request nonce:
+Use SvelteKit's built-in CSP rather than a hand-rolled nonce replace:
 
-```ts
-import type { Handle } from "@sveltejs/kit";
-
-export const handle: Handle = async ({ event, resolve }) => {
-  const nonce = crypto.randomUUID();
-  return await resolve(event, {
-    transformPageChunk: ({ html }) => html.replace(/{{NONCE}}/g, nonce),
-    filterSerializedResponseHeaders: () => true
-  });
+```js
+// svelte.config.js
+export default {
+  kit: {
+    csp: {
+      mode: "auto", // nonces for dynamically rendered pages, hashes for prerendered ones
+      directives: {
+        "script-src": ["self", "https://www.googletagmanager.com" /* + each pixel's hosts */],
+      },
+    },
+  },
 };
 ```
 
-Reference `{{NONCE}}` in inline scripts and CSP `script-src 'self' 'nonce-{{NONCE}}'`.
+Stamp `nonce="%sveltekit.nonce%"` on inline pixel snippets in `src/app.html`. Prerendered pages
+get the policy as a `<meta http-equiv>` tag, which ignores `frame-ancestors`. Host lists:
+`templates/security-headers-for-ads.template.txt`. Source: https://svelte.dev/docs/kit/configuration#csp
 
 ## Verification
 

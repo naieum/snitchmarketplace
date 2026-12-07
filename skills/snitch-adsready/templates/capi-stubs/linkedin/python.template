@@ -6,6 +6,7 @@
 #   LINKEDIN_CONVERSION_RULE_ID
 
 import hashlib
+import re
 import os
 import time
 from typing import Any
@@ -15,11 +16,24 @@ import requests
 # LinkedIn rejects a call with a missing or sunset version header. Override with
 # LINKEDIN_VERSION; each monthly version is supported for at least 12 months.
 # https://learn.microsoft.com/en-us/linkedin/marketing/versioning
-LINKEDIN_VERSION = os.environ.get("LINKEDIN_VERSION", "202608")
+# 202611 = latest as of 2026-12-06, sunsets 2027-11-16; SHA256_PHONE needs >= 202611.
+LINKEDIN_VERSION = os.environ.get("LINKEDIN_VERSION", "202611")
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _hash_email(email: str) -> str:
+    return _sha256_hex(email.strip().lower())
+
+
+def _hash_phone(phone: str):
+    """E.164 → digits only (no '+'): '+1 (650) 555-1212' → '16505551212'. Needs the country code."""
+    p = phone.strip()
+    if not p.startswith("+"):
+        return None  # without a country code, omit rather than guess
+    return _sha256_hex(re.sub(r"\D", "", p))
 
 
 def send_linkedin_conversion(
@@ -42,12 +56,13 @@ def send_linkedin_conversion(
         raise RuntimeError("LINKEDIN_ADS_ACCESS_TOKEN and LINKEDIN_CONVERSION_RULE_ID must be set")
 
     user_ids = []
-    if email: user_ids.append({"idType": "SHA256_EMAIL", "idValue": sha256(email)})
+    if email: user_ids.append({"idType": "SHA256_EMAIL", "idValue": _hash_email(email)})
     if first_party_id: user_ids.append({"idType": "LINKEDIN_FIRST_PARTY_ADS_TRACKING_UUID", "idValue": first_party_id})
-    if phone: user_ids.append({"idType": "SHA256_PHONE", "idValue": sha256(phone)})
+    if phone and _hash_phone(phone) and int(LINKEDIN_VERSION) >= 202611:  # SHA256_PHONE needs >= 202611
+        user_ids.append({"idType": "SHA256_PHONE", "idValue": _hash_phone(phone)})
 
     user_info = None
-    if first_name or last_name:
+    if first_name and last_name:  # LinkedIn rejects a lone first or last name
         user_info = {"firstName": first_name, "lastName": last_name, "title": title, "companyName": company_name}
 
     body = {

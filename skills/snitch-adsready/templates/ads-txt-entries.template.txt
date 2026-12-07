@@ -2,7 +2,8 @@
 # https://iabtechlab.com/ads-txt/
 #
 # Purpose: tells SSPs/exchanges which sellers are allowed to monetize this domain.
-# Without ads.txt, programmatic demand drops 20-40% (buy-side filters traffic from unverified sellers).
+# Without ads.txt, many programmatic buyers skip the inventory as unauthorized.
+# Nothing is signed: the trust model is that only the domain owner can post /ads.txt.
 #
 # Format per line:
 #   <domain of seller>, <publisher account ID>, <DIRECT|RESELLER>, <TAG-ID>
@@ -10,7 +11,8 @@
 #   - <pub ID>: your account/seller ID at that SSP.
 #   - DIRECT: you have a direct contractual relationship with the seller.
 #   - RESELLER: a third party (network) is authorized to sell on your behalf.
-#   - <TAG-ID>: optional 40-char hex from the SSP's certification authority.
+#   - <TAG-ID>: optional 16-char TAG certification ID (e.g. f08c47fec0942fa0);
+#     the spec says it may be deprecated in favor of sellers.json identifiers.
 #
 # Comment lines start with `#` — keep yours so future maintainers know why each line exists.
 #
@@ -26,16 +28,17 @@
 google.com, pub-{{GOOGLE_ADSENSE_PUB_ID}}, DIRECT, f08c47fec0942fa0
 
 # platform: meta
-# --- Meta Audience Network (mobile + display via FB ad network) ---
-# Only include if you've enrolled the site in Audience Network.
-# facebook.com, {{META_PUB_ID}}, RESELLER, c3e20eee3f780d68
+# --- Meta Audience Network — in-app network: this line belongs in /app-ads.txt, ---
+# --- not in a website's /ads.txt (Meta documents it for app-ads.txt).           ---
+# app-ads.txt only: facebook.com, {{META_PUB_ID}}, RESELLER, c3e20eee3f780d68
 
 # platform: microsoft
-# --- Microsoft Audience Network (Microsoft Advertising display) ---
-# microsoftadvertising.com, {{MICROSOFT_PUB_ID}}, DIRECT
+# --- Microsoft / Xandr sell-side (Microsoft Invest seat) ---
+# Only if a Xandr / Microsoft Invest seat sells this inventory; the member ID comes from that seat.
+# appnexus.com, {{XANDR_MEMBER_ID}}, DIRECT, f5ab79cb980f11d1
 
 # platform: amazon
-# Reference only — amazon is not one of the ten tool-backed platforms, and the
+# Reference only — amazon is not a tool-backed platform, and the
 # entry below is commented out, so no `fix ads-txt` run emits it. If you
 # monetize through APS, uncomment the line and fill in the pub ID by hand.
 # --- Amazon Publisher Services (Transparent Ad Marketplace / UAM) ---
@@ -43,9 +46,8 @@ google.com, pub-{{GOOGLE_ADSENSE_PUB_ID}}, DIRECT, f08c47fec0942fa0
 # aps.amazon.com, {{APS_PUB_ID}}, DIRECT
 
 # platform: tiktok
-# --- TikTok Audience Network (publishers running TikTok display via partners) ---
-# Rare in pure web inventory; common for in-app.
-# tiktok.com, {{TIKTOK_PUB_ID}}, DIRECT
+# --- TikTok — buy-side for websites. Its app ad network (Pangle) uses ---
+# --- `pangleglobal.com, <id>, DIRECT` in /app-ads.txt, not here.      ---
 
 # platform: pinterest
 # --- Pinterest (only for partner publishers running Pinterest-source demand) ---
@@ -64,7 +66,10 @@ google.com, pub-{{GOOGLE_ADSENSE_PUB_ID}}, DIRECT, f08c47fec0942fa0
 # --- X (Twitter) — buy-side; no entry required for advertisers. ---
 
 # platform: apple
-# --- Apple Search Ads — App Store buy-side only; no web ads.txt entry. ---
+# --- Apple Ads — App Store / Maps buy-side only; no web ads.txt entry. ---
+
+# platform: openai
+# --- ChatGPT ads — buy-side only; no ads.txt entry. ---
 
 # ----------------------------------------------------------------------
 # Common reseller / SSP partners (add only those in your ad stack):
@@ -78,15 +83,22 @@ google.com, pub-{{GOOGLE_ADSENSE_PUB_ID}}, DIRECT, f08c47fec0942fa0
 # criteo.com, {{CRITEO_PUB_ID}}, RESELLER
 
 # ----------------------------------------------------------------------
-# OWNERDOMAIN / MANAGERDOMAIN (optional but recommended; IAB ads.txt v1.1):
+# OWNERDOMAIN / MANAGERDOMAIN / SUBDOMAIN (IAB ads.txt v1.1):
 # ----------------------------------------------------------------------
-# ownerdomain={{YOUR_DOMAIN}}
-# managerdomain={{YOUR_DOMAIN}}
+# ownerdomain = your registrable domain; should equal sellers.domain in your
+#   sellers.json entries. Recommended in every file.
+# managerdomain = ONLY a primary/exclusive sales house's domain (never your own);
+#   omit when you manage monetization yourself.
+# subdomain = each subdomain that posts its own ads.txt; crawlers skip
+#   subdomain files the root doesn't list.
+# ownerdomain={{YOUR_REGISTRABLE_DOMAIN}}
+# managerdomain={{SALES_HOUSE_DOMAIN}}
+# subdomain={{SUBDOMAIN_WITH_OWN_ADS_TXT}}
 
 # ----------------------------------------------------------------------
 # Validation:
-#  - https://adstxt.guru/  — paste your URL
-#  - https://transparencyreport.google.com/ad-impressions/ad-platforms — Google audit
-#  - DV / IAS auditors will sanity-check; broken syntax = unsold inventory
+#  - AdSense / Ad Manager → Sites → Ads.txt status — Google's view
+#  - each exchange's /sellers.json — your seller ID and sellers.domain must match
+#  - broken syntax = unsold inventory
 #
 # Mobile in-app monetization needs a parallel /app-ads.txt at the same root.

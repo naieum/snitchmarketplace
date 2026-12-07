@@ -8,6 +8,10 @@
     r=document.getElementsByTagName("script")[0];
     r.parentNode.insertBefore(t,r)}}("https://s.pinimg.com/ct/core.js");
 
+  // Consent: pintrk('setconsent', false) stops events and deletes the tag's first-party cookies;
+  // call pintrk('setconsent', true) after the user accepts. Or gate this whole snippet behind the CMP.
+  // pintrk('setconsent', false);
+
   // Optional: pass hashed email for Enhanced Match -> { em: '<sha256-of-email>' }
   pintrk('load', '{{PINTEREST_TAG_ID}}');
   pintrk('page');

@@ -15,11 +15,16 @@ https://developers.google.com/tag-platform/gtagjs/install
 https://developers.google.com/tag-manager/quickstart
 https://developers.google.com/analytics/devguides/collection/ga4
 https://developers.google.com/analytics/devguides/reporting/data/v1
+https://developers.google.com/google-ads/api/docs/sunset-dates
+https://developers.google.com/google-ads/api/docs/conversions/upload-offline
+https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest
+https://support.google.com/google-ads/answer/18826097
 https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview
 https://developers.facebook.com/docs/meta-pixel/get-started
 https://developers.facebook.com/docs/marketing-api/conversions-api/get-started
 https://about.ads.microsoft.com/en-us/help/56684/the-uet-tag
 https://learn.microsoft.com/en-us/advertising/guides/universal-event-tracking
+https://learn.microsoft.com/en-us/advertising/guides/uet-conversion-api-integration
 https://www.linkedin.com/help/lms/answer/a418880
 https://learn.microsoft.com/en-us/linkedin/marketing/integrations/ads-reporting/conversions-tracking
 https://ads.tiktok.com/help/article/get-started-pixel
@@ -30,11 +35,16 @@ https://help.pinterest.com/en/business/article/the-pinterest-api-for-conversions
 https://business.reddithelp.com/s/article/Reddit-pixel
 https://businesshelp.snapchat.com/s/article/snap-pixel-about
 https://businesshelp.snapchat.com/s/article/conversions-api
-https://searchads.apple.com/help
+https://ads.apple.com/help
+https://developer.apple.com/documentation/apple-ads-platform-api/changelog-apple-ads-platform-api
+https://developer.apple.com/documentation/adattributionkit/verifying-a-postback
 https://developer.apple.com/documentation/storekit/skadnetwork
 https://web.dev/articles/vitals
-https://iabtechlab.com/wp-content/uploads/2017/09/IABOpenRTB_Ads.txt_Public_Spec_V1-0-2.pdf
-https://platform.openai.com/docs/bots
+https://iabtechlab.com/ads-txt/
+https://developers.openai.com/api/docs/bots
+https://developers.openai.com/ads/measurement-pixel.md
+https://developers.openai.com/ads/conversions-api.md
+https://help.openai.com/en/articles/20001243-advertiser-guidance-for-allowing-openai-web-crawlers
 EOF
 }
 

@@ -1,5 +1,9 @@
 <!-- Google tag (gtag.js) — https://developers.google.com/tag-platform/gtagjs/install -->
 <!-- Replace {{GA4_MEASUREMENT_ID}} (GA4 = G-XXXXXXXXXX) and optionally {{GOOGLE_ADS_ID}} (AW-XXXXXXXXXX). -->
+<!-- Since 2026-11-17 every Google tag is a Tag Manager container that initializes on its own;
+     keep this snippet (with its config calls) on every page if any code relies on `config`.
+     With Google tag gateway the src below becomes a path on your own domain — see
+     references/16-tag-manager-server-side.md. -->
 <script async src="https://www.googletagmanager.com/gtag/js?id={{GA4_MEASUREMENT_ID}}"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -15,10 +19,8 @@
   });
 
   gtag('js', new Date());
-  gtag('config', '{{GA4_MEASUREMENT_ID}}', {
-    send_page_view: true,
-    anonymize_ip: true
-  });
+  // No anonymize_ip: GA4 does not log or store IP addresses, so the flag does nothing.
+  gtag('config', '{{GA4_MEASUREMENT_ID}}', { send_page_view: true });
 
   // Optional: Google Ads conversion linker.
   // gtag('config', '{{GOOGLE_ADS_ID}}');

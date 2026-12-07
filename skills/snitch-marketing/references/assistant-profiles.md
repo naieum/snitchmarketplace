@@ -32,8 +32,10 @@ has a head start on the publisher-weighted ones.
 
 - **Training cutoff**: moves with each model release; check the vendor's current model card
   rather than quoting a version.
-- **Retrieval**: the Bing search index for live queries, plus the vendor's own curated browsing
-  layer.
+- **Retrieval**: OpenAI's own `OAI-SearchBot` crawl, and sometimes other search providers the
+  vendor doesn't name. Eligibility needs `OAI-SearchBot` allowed in `robots.txt` and OpenAI's
+  published IP ranges allowed at the host or CDN (vendor help page). `ChatGPT-User` fetches pages
+  inside a conversation but does not decide search inclusion.
 - **Citation style**: inline numbered citations linking the source domain.
 - **Trust hierarchy**: weights Wikipedia, .edu and major publications heavily. Industry citation
   studies (correlational) profile it as publisher- and forum-heavy — Reddit, Wikipedia, Amazon,
@@ -41,12 +43,12 @@ has a head start on the publisher-weighted ones.
   consequence of content-licensing deals), and only 8-10% overlap with Google's top-10 for the
   same queries; Reddit is currently its most-cited domain. Strongly freshness-biased: ~90% of its
   top-cited pages were updated within the year, ~76% within the last 30 days.
-- **Earns a citation**: presence in the Bing index, a Wikipedia entry, original research worth
+- **Earns a citation**: crawlable by `OAI-SearchBot`, a Wikipedia entry, original research worth
   quoting, recent timestamps, editorial/press coverage and Reddit discussion. Google ranking
   transfers here least of all.
-- **Rendering caveat**: this vendor's crawlers have been documented as not executing JavaScript,
-  which would make a JS-only page an empty shell to this surface specifically (Cat 82 Layer 1).
-  Rendering support changes without announcement — verify before naming it in a Finding.
+- **Rendering caveat**: the vendor's crawler page says nothing about JavaScript, and third-party
+  crawl analyses report raw-HTML fetching. Treat rendering as unverified and recommend SSR
+  (Cat 82 Layer 1); don't state it as documented fact.
 
 ## Profile 2: the primary-source assistant (Claude with web search)
 
@@ -94,7 +96,45 @@ similar while sharing only ~13.7% of their citations.
   Cat 82 Layer 2, clear topic ownership, and a YouTube presence on the topics where video
   already ranks.
 
-## Profile 5: the social-graph assistant (Grok and niche assistants)
+Two Google controls decide eligibility before any of this: the Search Console **Search
+generative AI** control (Exclude takes the site out of both sub-surfaces) and `nosnippet` /
+`max-snippet` on the page. `Google-Extended` does **not** affect either sub-surface. First-party
+measurement: Search Console's Generative AI performance report.
+
+## Profile 5: the Gemini app
+
+- **Retrieval**: grounding on Google's index, governed by `Google-Extended` — Google says sites
+  that allow it "are eligible to appear in responses and receive clicks via grounding in Gemini
+  Apps." Disallowing `Google-Extended` (or adding the shared `__usage_ai-training` opt-out with no
+  explicit `Google-Extended` allow) removes the site here while leaving Search untouched.
+- **Earns a citation**: the same Search-side signals as Profile 4, once `Google-Extended` allows it.
+
+## Profile 6: the Bing-grounded assistant (Microsoft Copilot)
+
+- **Retrieval**: `Bingbot` plus Bing grounding, which also feeds Microsoft 365 answers.
+- **Controls**: today `noarchive` / `nocache`; from 2027-02-01 page-level
+  `<meta name="bingbot" content="ai-grounding:disallow|disallowextended">`, with `noarchive` /
+  `nocache` no longer read after 2027-03-01. An Allow preference does not override a `robots.txt`
+  block of `Bingbot`.
+- **Earns a citation**: Bing index coverage (IndexNow for freshness, Cat 130), extractable
+  structure, current facts.
+- **First-party measurement**: Bing Webmaster Tools AI Performance (citations, cited pages,
+  grounding queries; public preview since 2026-02-10).
+
+## Profile 7: platform assistants (Meta AI, Siri / Apple Intelligence, Alexa)
+
+- **Meta AI**: `Meta-WebIndexer` is the crawler that lets Meta "cite and link to your content";
+  `Meta-ExternalAgent` is training; `Meta-ExternalFetcher` is user-triggered and may bypass
+  `robots.txt`.
+- **Siri / Apple Intelligence**: `Applebot` supplies live context; `nosnippet` opts content out
+  of these answers; `Applebot-Extended` is a training opt-out only.
+- **Alexa**: `Amzn-SearchBot` indexes for answers (not training); `Amzn-User` fetches on a
+  user's behalf and may not follow all `robots.txt` directives.
+- **Earns a citation**: crawler access first; then the same extractable-structure and authority
+  signals as the rest. Little published beyond the crawler pages — keep claims to what the
+  vendor documents.
+
+## Profile 8: the social-graph assistant (Grok and niche assistants)
 
 - **Training cutoff**: varies; Grok weights X content heavily.
 - **Retrieval**: the X social graph plus the web.
@@ -139,7 +179,9 @@ per assistant.
 | Observed | Likely layer | Route to |
 |---|---|---|
 | Cited by Perplexity, absent from ChatGPT | Layer 3 | Wikipedia entry, editorial/press coverage, Reddit presence, Bing index coverage |
-| Absent from Google's AI surfaces while ranking organically | Layer 2 | Extractability: leading definition, Q+A headings, table headers |
+| Absent from Google's AI surfaces while ranking organically | Layer 1, then Layer 2 | First the Search Console AI control and `nosnippet` / `max-snippet`; then extractability: leading definition, Q+A headings, table headers |
+| Absent from the Gemini app only | Layer 1 | `Google-Extended` disallowed, directly or via the shared training line |
+| Absent from Copilot only | Layer 1 | `Bingbot` access, `noarchive` / `nocache` / `ai-grounding` directives, Bing index coverage |
 | Cited, but the cited page is stale or wrong | Layer 4 | Refresh through Cat 97, keeping the URL |
 | Absent from Grok in an X-native niche | Layer 3 | Founder/brand presence and cadence (Cat 84) |
 | Named everywhere, linked nowhere | not a finding | Record the mention state; check the assistant's link rate first |

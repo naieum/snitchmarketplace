@@ -25,11 +25,11 @@ Per-page tracking via Page Settings → Inside `<head>` tag.
 
 | Limitation | Impact | Workaround |
 |---|---|---|
-| No native server-side / CAPI | Can't run a backend without leaving Webflow | Bridge via Make.com, Zapier, n8n, or a separate Cloudflare Worker triggered on form submission webhook |
+| No server-side CAPI in the Designer | the visual site can't run server code | Webflow Cloud runs a Next.js, Astro or Vite app (Edge runtime, API routes) under a path on the site — host the CAPI route there; or bridge via Make.com, Zapier, n8n, or a Cloudflare Worker on the form-submission webhook |
 | No native consent management | GDPR/CCPA risk | Webflow Cookie Consent (basic) OR external CMP (Cookiebot, CookieYes) |
 | Schema.org JSON-LD must be hand-coded | Tedious for many pages | Page-level Custom Code; or Webflow CMS bindings for templated pages |
 | Limited control over response headers | CSP / HSTS hard to set | Place site behind Cloudflare; Transform Rules at proxy |
-| No GTM Server-side support | Client-side only | Bridge via Worker pattern above |
+| No GTM server-side hosting | client-side only | sGTM on its own host, or Google tag gateway on a CDN in front of the site (`16-tag-manager-server-side.md`) |
 
 ## CMS bindings for Product / Offer markup
 
@@ -48,14 +48,15 @@ the product record instead of typed by hand (field slugs vary by collection):
       "@type": "Offer",
       "price": "{{ wf {&quot;path&quot;:&quot;price&quot;,&quot;type&quot;:&quot;Number&quot;} }}",
       "priceCurrency": "{{CURRENCY_ISO}}",
-      "availability": "https://schema.org/InStock"
+      "availability": "{{ wf {&quot;path&quot;:&quot;availability-url&quot;,&quot;type&quot;:&quot;PlainText&quot;} }}"
     }
   }
 </script>
 ```
 
-Tedious but functional. Bind price to the same field checkout charges from — a literal drifts from
-the feed and gets the item disapproved. Article, Person, Organization, and the rest of the schema
+Tedious but functional. Bind price — and availability, via a CMS field holding the
+`https://schema.org/InStock` / `OutOfStock` URL — to the same source checkout reads; a literal
+drifts from the feed and gets the item disapproved. Article, Person, Organization, and the rest of the schema
 surface are evidenced against search, not against an ad platform: **call the Skill tool with
 "snitch-marketing"** for those.
 

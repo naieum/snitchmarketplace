@@ -1,20 +1,38 @@
 # Snap Conversions API v3 — Python stub.
-# Hashes PII with SHA-256, posts to https://tr.snapchat.com/v3/<pixel_id>/events.
+# Hashes PII with SHA-256, posts to https://tr.snapchat.com/v3/<pixel_id>/events?access_token=<token>.
+# Dedup: event_id ↔ pixel client_dedup_id (PURCHASE also order_id ↔ transaction_id), 48h window.
+# Reference: https://developers.snap.com/api/marketing-api/Conversions-API/UsingTheAPI
 #
 # Env vars (NEVER commit):
-#   SNAPCHAT_ADS_ACCESS_TOKEN
+#   SNAPCHAT_CAPI_TOKEN      Conversions API token (Ads Manager → Business Details → Conversions API Tokens;
+#                            Organization Admin only; does not expire). Not the OAuth Marketing API token.
 #   SNAPCHAT_ADS_PIXEL_ID
+#   SNAPCHAT_VALIDATE        optional, "1" to post to /events/validate instead of recording
 
 import hashlib
 import os
+import re
 import time
 from typing import Any
 
 import requests
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _hashed(v):
+    return [_sha256_hex(v)] if v else None  # never hash an empty string
+
+
+def _norm_email(e):
+    return e.strip().lower() if e else ""
+
+
+def _norm_phone(p):
+    """Digits with country code; strip '+', a leading '00' and a leading '0'."""
+    return re.sub(r"\D", "", p).lstrip("0") if p else ""
 
 
 def send_snap_conversion(
@@ -26,7 +44,8 @@ def send_snap_conversion(
     external_id: str | None = None,
     ip: str | None = None,
     user_agent: str | None = None,
-    scid: str | None = None,
+    sc_click_id: str | None = None,
+    sc_cookie1: str | None = None,
     url: str | None = None,
     currency: str | None = None,
     value: float | None = None,
@@ -34,38 +53,41 @@ def send_snap_conversion(
     content_ids: list | None = None,
     num_items: int | None = None,
 ) -> dict[str, Any]:
-    access_token = os.environ["SNAPCHAT_ADS_ACCESS_TOKEN"]   # {{PLACEHOLDER}}
+    capi_token = os.environ["SNAPCHAT_CAPI_TOKEN"]           # {{PLACEHOLDER}}
     pixel_id = os.environ["SNAPCHAT_ADS_PIXEL_ID"]           # {{PLACEHOLDER}}
 
     user_data = {
-        "em": [sha256(email)] if email else None,
-        "ph": [sha256(phone)] if phone else None,
-        "external_id": [sha256(external_id)] if external_id else None,
+        "em": _hashed(_norm_email(email)),
+        "ph": _hashed(_norm_phone(phone)),
+        "external_id": _hashed(external_id.strip() if external_id else ""),
         "client_ip_address": ip,
         "client_user_agent": user_agent,
-        "sc_click_id": scid,
+        "sc_click_id": sc_click_id,   # ?ScCid= landing-page param (do not hash)
+        "sc_cookie1": sc_cookie1,     # _scid first-party cookie (do not hash)
     }
     body = {
         "data": [{
             "event_name": event_name,
             "event_time": int(time.time()),
-            "action_source": "WEB",
-            "event_source_url": url,
+            "action_source": "WEB",       # WEB | OFFLINE | MOBILE_APP
+            "event_source_url": url,      # full landing URL lets Snap read ScCid too
             "event_id": event_id,
             "user_data": {k: v for k, v in user_data.items() if v is not None},
             "custom_data": {
                 "currency": currency,
-                "value": value,
-                "order_id": order_id,
+                "value": float(value) if value is not None else None,
+                "order_id": order_id,     # = pixel transaction_id for PURCHASE dedup
                 "content_ids": content_ids,
                 "num_items": num_items,
             },
         }]
     }
 
+    path = "events/validate" if os.environ.get("SNAPCHAT_VALIDATE") == "1" else "events"
     r = requests.post(
-        f"https://tr.snapchat.com/v3/{pixel_id}/events",
-        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        f"https://tr.snapchat.com/v3/{pixel_id}/{path}",
+        params={"access_token": capi_token},   # Snap's documented form: token as a query parameter
+        headers={"Content-Type": "application/json"},
         json=body,
         timeout=5,
     )
@@ -82,7 +104,8 @@ def handle_conversion(payload: dict) -> dict:
         external_id=payload.get("external_id"),
         ip=payload.get("ip"),
         user_agent=payload.get("user_agent"),
-        scid=payload.get("scid"),
+        sc_click_id=payload.get("sc_click_id"),
+        sc_cookie1=payload.get("scid_cookie"),
         url=payload.get("url"),
         currency=payload.get("currency"),
         value=payload.get("value"),

@@ -12,18 +12,19 @@ Walkthrough for `setup capi-stub <platform>`. Goal: install a working server-sid
 
 ### 1. Create CAPI access token in platform dashboard (external-tool)
 
-| Platform | Where | Permissions |
+| Platform | Where | Permissions / lifetime |
 |---|---|---|
-| Google | https://console.cloud.google.com → OAuth credentials; or Enhanced Conversions in Ads UI | analytics.edit + ads.write |
-| Meta | https://business.facebook.com → Business Settings → System Users → Generate Token | ads_management |
-| Microsoft | https://ads.microsoft.com → Tools → Microsoft Advertising API → Developer token + OAuth refresh | offline_access + msads.manage |
-| LinkedIn | https://www.linkedin.com/developers → Apps → Auth tab → 3-legged OAuth | r_ads, r_organization_social, w_organization_social, rw_ads |
-| TikTok | https://business-api.tiktok.com → Apps → Generate token | ads.read + advertiser auth |
-| X | https://developer.x.com → Projects → Apps → Keys (OAuth 1.0a) | Ads-API access (requires approval) |
-| Pinterest | https://developers.pinterest.com → Apps → OAuth | ads:read + ads:write |
-| Reddit | https://ads-api.reddit.com → OAuth | ads:write |
-| Snapchat | https://kit.snapchat.com/portal/marketing-api → Apps → Snap Login OAuth | snapchat-marketing-api |
-| Apple | Apple Developer → Apple Search Ads API → Generate API Key (.pem) + Team/Key/Client IDs | searchadsorg |
+| Google | Google Cloud console → OAuth client on a project with the Google Ads API + Data Manager API enabled (no developer token since 2026-09-09); GA4 MP secret in GA4 Admin → Data Streams | `https://www.googleapis.com/auth/datamanager` for offline uploads |
+| Meta | https://business.facebook.com → Business Settings → System Users → Generate Token (or one-click "Conversions API with Meta" in Events Manager — no token to manage) | `ads_management` |
+| Microsoft | UET Conversions API: Microsoft Advertising → edit the UET tag → Use Conversions API → Copy Token. Offline import fallback: OAuth refresh token | UET tag token / `msads.manage offline_access` |
+| LinkedIn | https://www.linkedin.com/developers → Apps → Auth tab → 3-legged OAuth | `rw_conversions` + `r_ads` |
+| TikTok | Events Manager → Pixel → Settings → Events API → Generate Access Token (recommended route) | pixel-scoped token |
+| X | https://developer.x.com → Projects → Apps → Keys (OAuth 1.0a) — Ads API access approval required | Conversion Only or Standard access |
+| Pinterest | Ads Manager → Conversions → generate a **conversion token** (no app needed); or OAuth app | conversion token / `ads:write` |
+| Reddit | Events Manager → Conversions API → **conversion access token** (created by a business admin) | sent as `Authorization: Bearer` |
+| Snapchat | Ads Manager → Business Details → **Conversions API Tokens** → Generate (Organization Admin only) | does not expire; separate from the OAuth Marketing API token |
+| OpenAI | Ads Manager → Conversions tab → create a Pixel ID and a Conversions API key | key authenticates `bzr.openai.com/v1/events` only |
+| Apple | Apple Ads → Account Settings → API: upload the public key from `openssl ecparam -genkey -name prime256v1`; copy clientId, teamId, keyId (app-side postbacks need no token) | `searchadsorg` |
 
 Copy access token (and any related secrets — appsecret, pixel ID, advertiser ID).
 
@@ -91,13 +92,13 @@ Make sure `event_id` matches what the client-side pixel sent — that's how the 
 - **Google**: Google Ads → Conversions → Diagnose; or GA4 → Realtime.
 - Each Events Manager has a Test Events panel.
 
-Use a `test_event_code` env var if the platform supports it (Meta, TikTok do).
+Test hooks per platform: Meta and TikTok `test_event_code`; Snap `/events/validate` endpoint (`SNAPCHAT_VALIDATE=1` in the stub); Pinterest `?test=true` (`PINTEREST_TEST=1`); Reddit `data.test_id` from Event Testing (`REDDIT_TEST_ID`); Google Data Manager `validateOnly: true`; OpenAI `validate_only: true`.
 
 ### 6. Verify dedup ratio (manual)
 
 After 24h of production traffic:
 
-- **Meta**: Events Manager → Pixel → Diagnostics → Server + Browser dedup ratio. Healthy: 80%+ matched.
+- **Meta**: Events Manager → Pixel → Diagnostics → "Browser and Server events without deduplication" plus the event-coverage readout.
 - **TikTok**: Events Manager → Web Events → dedup ratio.
 - **Google**: Enhanced Conversions → Diagnostics.
 
@@ -107,7 +108,7 @@ Ratio < 50% = dedup ID isn't matching client + server. Audit your event_id flow.
 
 | Symptom | Cause |
 |---|---|
-| `401 Unauthorized` on every CAPI send | Access token expired (Snap: 30 min; Reddit: 1h); add refresh logic |
+| `401 Unauthorized` on every CAPI send | Wrong token type — e.g. the OAuth Marketing API token (Snap ~30 min) where the non-expiring Snap CAPI token belongs, or a revoked token; OAuth-based senders need refresh logic |
 | `400 Bad Request: invalid pixel ID` | Pixel ID and access token mismatched (different account) |
 | Test events arrive but production doesn't | `test_event_code` left in production payload — remove |
 | Dedup ratio below 50% | event_id not matching client / server |

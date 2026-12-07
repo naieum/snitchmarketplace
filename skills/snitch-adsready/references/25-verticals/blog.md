@@ -67,4 +67,4 @@ For ad-funded content sites, the audit priority is:
 4. **Newsletter capture pixel + CAPI** (only if running paid acquisition)
 5. **AI crawler access** (the ChatGPT retrieval and ad-matching surface)
 
-Less priority: 10-platform pixel coverage. Most blogs run ads to monetize; they don't run paid ads to acquire users. Most platforms in the 10-platform suite are N/A unless the blog also runs paid email-list acquisition.
+Less priority: multi-platform pixel coverage. Most blogs run ads to monetize; they don't run paid ads to acquire users. Most platforms in the multi-platform suite are N/A unless the blog also runs paid email-list acquisition.

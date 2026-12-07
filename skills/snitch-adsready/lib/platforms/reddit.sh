@@ -1,6 +1,6 @@
 # lib/platforms/reddit.sh — Reddit Ads API helper.
 # Auth: OAuth2 access token + ad account id.
-# Docs: https://ads-api.reddit.com/docs/v3/
+# Docs: https://ads-api.reddit.com/docs/v3/  (CAPI v3: /api/v3/pixels/<pixel-id>/conversion_events)
 #
 # Exports:
 #   platform_state [ad-account-id]
@@ -38,7 +38,7 @@ platform_state() {
       platform: "reddit",
       locked: "reddit-api",
       reason: "Reddit Ads API auth env not configured.",
-      remediation: "Export REDDIT_ADS_ACCESS_TOKEN (OAuth2; scopes adsread + adsedit) and REDDIT_ADS_ACCOUNT_ID. See https://ads-api.reddit.com/docs/v3/oauth2/",
+      remediation: "Export REDDIT_ADS_ACCESS_TOKEN (OAuth2; scopes adsread + adsedit) and REDDIT_ADS_ACCOUNT_ID. See https://ads-api.reddit.com/docs/v3/ (CAPI uses a separate conversion access token from Events Manager)",
       env_required: ["REDDIT_ADS_ACCESS_TOKEN","REDDIT_ADS_ACCOUNT_ID"]
     }'
     return 0
@@ -90,7 +90,7 @@ platform_pixel_signals() {
     "rdt_global": "rdt\\s*=\\s*window\\.rdt"
   },
   "consent_partner": false,
-  "consent_method": "Gate pixel.js load behind consent. Reddit Pixel supports advanced matching (email/phone SHA-256)."
+  "consent_method": "No documented consent call: gate pixel.js and queued rdt('track') calls behind the CMP's marketing category. CAPI v3 supports LDU via user.data_processing_options. Advanced matching: email/phone SHA-256."
 }
 JSON
 }

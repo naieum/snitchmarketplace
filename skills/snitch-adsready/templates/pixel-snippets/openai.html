@@ -1,0 +1,35 @@
+<!-- OpenAI (ChatGPT ads) Measurement Pixel — https://developers.openai.com/ads/measurement-pixel -->
+<!-- Replace {{OPENAI_PIXEL_ID}} (Ads Manager → Conversions → Data Source). Place near the top of <head>.
+     CONSENT: the Pixel defaults consent to TRUE. Where consent is required, keep oaiq("consent", false)
+     BEFORE init and call oaiq("consent", true) only after the visitor opts in; false removes the
+     __oppref (30d) and __obref (365d) cookies, and blocked events are not replayed.
+     CSP: script-src https://bzrcdn.openai.com; connect-src https://bzr.openai.com https://bzrcdn.openai.com;
+     img-src https://bzr.openai.com. Server-side twin: templates/capi-stubs/openai/ (same event_id dedupes). -->
+<script>
+  (function (w, d, s, u) {
+    if (w.oaiq) return;
+    var q = function () {
+      q.q.push(arguments);
+    };
+    q.q = [];
+    w.oaiq = q;
+    var js = d.createElement(s);
+    js.async = true;
+    js.src = u;
+    var f = d.getElementsByTagName(s)[0];
+    f.parentNode.insertBefore(js, f);
+  })(window, document, "script", "https://bzrcdn.openai.com/sdk/oaiq.min.js");
+
+  oaiq("consent", false); // delete this line only where no consent is required
+  oaiq("init", {
+    pixelId: "{{OPENAI_PIXEL_ID}}",
+  });
+
+  // After the CMP reports marketing consent:
+  // oaiq("consent", true);
+
+  // On the order confirmation page — amount is an integer in the currency's minor unit (2599 = $25.99);
+  // reuse the order id as event_id on the server event so OpenAI keeps only the first copy:
+  // oaiq("measure", "order_created", { type: "contents", amount: 2599, currency: "USD" }, { event_id: "{{ORDER_ID}}" });
+  // Leads: oaiq("measure", "lead_created", { type: "customer_action" }, { event_id: "{{LEAD_ID}}" });
+</script>

@@ -37,7 +37,7 @@ apply_verification() {
       apple)
         apple_aasa=$'{\n  "applinks": {\n    "apps": [],\n    "details": [\n      {\n        "appID": "TEAMID.bundle.identifier",\n        "paths": ["*"]\n      }\n    ]\n  }\n}\n'
         ;;
-      linkedin|tiktok|x|reddit|snapchat)
+      linkedin|tiktok|x|reddit|snapchat|openai)
         log_info "${p} uses file-based verification (TXT record or file upload), not a meta tag. Visit the platform dashboard to download/configure."
         ;;
       *)

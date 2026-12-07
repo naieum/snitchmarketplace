@@ -6,7 +6,7 @@
 # Exports:
 #   apply_capi <platform>
 
-ADSSEC_CAPI_PLATFORMS=(google meta microsoft linkedin tiktok x pinterest reddit snapchat apple)
+ADSSEC_CAPI_PLATFORMS=(google meta microsoft linkedin tiktok x pinterest reddit snapchat apple openai)
 
 # _capi_template <platform> <lang> -> path or empty
 _capi_template() {
@@ -84,16 +84,17 @@ _capi_target_file() {
 _capi_signature() {
   local platform="$1"
   case "$platform" in
-    google)    printf 'measurement_protocol|google_ads.*conversion|googleads/v[0-9]+:upload' ;;
+    google)    printf 'measurement_protocol|mp/collect|datamanager\\.googleapis\\.com|google_ads.*conversion|googleads/v[0-9]+:upload' ;;
     meta)      printf 'graph\\.facebook\\.com.*events|capi.*meta|/events\\?access_token' ;;
-    microsoft) printf 'bingads.*offline|bingads.*conversion' ;;
+    microsoft) printf 'capi\\.uet\\.microsoft\\.com|bingads.*offline|bingads.*conversion|OfflineConversions/Apply' ;;
     linkedin)  printf 'api\\.linkedin\\.com.*conversion|conversionEvents' ;;
     tiktok)    printf 'business-api\\.tiktok\\.com/open_api/[v0-9.]+/event' ;;
     x)         printf 'ads-api\\.(x|twitter)\\.com.*(measurement|conversion)|(x|twitter).*capi' ;;
     pinterest) printf 'api\\.pinterest\\.com.*events|conversion_events' ;;
     reddit)    printf 'ads-api\\.reddit\\.com.*conversion' ;;
-    snapchat)  printf 'tr\\.snapchat\\.com/v[0-9]+/conversion|snap.*capi' ;;
-    apple)     printf 'SKAdNetwork|skadnetwork|attribution-postback' ;;
+    snapchat)  printf 'tr\\.snapchat\\.com/v[0-9]+/|SNAPCHAT_CAPI_TOKEN' ;;
+    apple)     printf 'SKAdNetwork|skadnetwork|attribution-postback|postback-identifier|apple-cas-identifier' ;;
+    openai)    printf 'bzr\\.openai\\.com/v1/events|OPENAI_CONVERSIONS_API_KEY' ;;
     *)         printf 'NO_SIGNATURE' ;;
   esac
 }

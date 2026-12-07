@@ -11,9 +11,12 @@ evidenced against search, not against an ad platform: **call the Skill tool with
 
 | Platform | What consumes the markup |
 |---|---|
-| Google Shopping / Performance Max | Merchant Center. Automatic feeds and the crawl-based refresh read `Product`/`Offer` off the page; a website feed is built from it outright |
-| Microsoft Shopping | Microsoft Merchant Center, same shape as Google's |
-| Meta / Pinterest / TikTok catalogs | a microdata/JSON-LD pixel crawl can populate or repair a catalog when the primary feed is absent or stale |
+| Google Shopping / Performance Max | Merchant Center. Automatic item updates (price, sale price, availability, condition — on by default) and website-crawl product sourcing read `Product`/`Offer` off the page |
+| Microsoft Shopping | Microsoft Merchant Center ingests feeds; no Microsoft doc says it reads on-page markup — treat markup as unverified for Microsoft |
+| Meta catalogs | a pixel-based catalog adds and updates items from microdata / JSON-LD, but only after the pixel fires on that page |
+
+TikTok's pixel reads JSON-LD / Open Graph for its event data, but its catalog is still built from a
+feed. No official Pinterest doc describes reading on-page markup.
 
 If the merchant uploads a complete, current feed by file or API and never relies on a crawl,
 on-page markup is not an ads blocker. Say so as a Skip with that reason instead of raising it.
@@ -27,12 +30,26 @@ disapproval usually traces back to:
 |---|---|
 | `offers.price` + `offers.priceCurrency` | a price mismatch between page and feed is the most common item disapproval |
 | `offers.availability` | out-of-stock items served as in-stock get the account flagged |
-| `offers.priceValidUntil` | a lapsed date drops the item on the next crawl |
+| `offers.priceValidUntil` | optional; a past date can stop the listing showing |
 | `sku` / `mpn` / `gtin13` | the identifiers that match an item to the catalog; a wrong GTIN blocks the item |
-| `offers.shippingDetails` | required for Shopping items in the markets that mandate shipping disclosure |
-| `offers.hasMerchantReturnPolicy` | required alongside shipping in those same markets |
+| `offers.shippingDetails` | a fallback source for shipping — see precedence below |
+| `offers.hasMerchantReturnPolicy` | a fallback source for returns — see precedence below |
 | `brand` | matching and brand-restriction checks |
-| `image` | catalog thumbnails; at least one absolute, crawlable URL |
+| `image` | catalog thumbnails; at least one absolute, crawlable URL. Merchant Center enforces a 500×500 px minimum for `image_link` from 2027-01-31 |
+
+### Shipping and returns: where Google reads them first
+
+Strongest to weakest: product-level feed attributes → Merchant Center / Search Console settings →
+product-level `Offer` markup → `Organization`-level markup. Google recommends one global return
+policy under `Organization` markup, with offers pointing at a shared shipping policy via
+`shippingDetails.hasShippingService` `{"@id": …}` only. So missing per-offer `shippingDetails` is a
+Finding only when the account settings and the feed carry no shipping or return data either.
+
+### Variants
+
+One page that sells several variants uses `ProductGroup` with `hasVariant`, `variesBy` and
+`productGroupID`; each variant `Product` needs its own `sku` / `gtin` and a URL that preselects it.
+Member prices go in `offers.priceSpecification` with `validForMemberTier`.
 
 ## Common failures that cost impressions
 
@@ -40,7 +57,7 @@ disapproval usually traces back to:
    price. Item disapproved for mismatch.
 2. `priceValidUntil` in the past.
 3. `availability` hardcoded to `InStock` in the template.
-4. Two `Product` blocks on one page (variant plus parent) with no `@id` to distinguish them.
+4. Variants marked up as loose sibling `Product` blocks instead of a `ProductGroup` with `hasVariant`.
 5. Currency mismatch between the markup and the Merchant Center target country.
 6. Wrong `@type` case — Schema.org is case-sensitive.
 
@@ -48,7 +65,7 @@ disapproval usually traces back to:
 
 | Tool | URL |
 |---|---|
-| Merchant Center → Diagnostics (item-level disapprovals) | https://merchants.google.com/ |
+| Merchant Center → Products → Needs attention (item-level issues) | https://merchants.google.com/ |
 | Google Rich Results Test (parses the block) | https://search.google.com/test/rich-results |
 | Schema.org Validator (type / property correctness) | https://validator.schema.org/ |
 
@@ -61,3 +78,7 @@ disapproval usually traces back to:
 - `references/setup/structured-data.md` — the stepped walkthrough.
 - `references/25-verticals/ecommerce.md` — catalog and feed expectations for the vertical.
 - Google product structured data: https://developers.google.com/search/docs/appearance/structured-data/product
+- Merchant listing markup and shipping/return precedence: https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
+- Product variants: https://developers.google.com/search/docs/appearance/structured-data/product-variants
+- Merchant Center image requirements (500×500 from 2027-01-31): https://support.google.com/merchants/answer/16989427
+- Meta pixel-based catalogs: https://developers.facebook.com/docs/marketing-api/catalog/guides/microdata-tags

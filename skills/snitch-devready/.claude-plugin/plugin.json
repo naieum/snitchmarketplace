@@ -1,6 +1,6 @@
 {
   "name": "snitch-devready",
-  "description": "Is your repo ready for an AI coding assistant? Sets up the config, commands, and permissions it needs. |",
+  "description": "Is your repo ready for an AI coding assistant? Sets up the config, commands, and permissions it needs.",
   "version": "0.7.0",
   "author": {
     "name": "Snitch",

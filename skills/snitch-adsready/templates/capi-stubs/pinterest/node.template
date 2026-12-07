@@ -1,15 +1,22 @@
 // Pinterest Conversions API — Node.js stub.
 // Hashes PII with SHA-256, posts to /v5/ad_accounts/<adv>/events.
-// Pair with the client-side pintrk pixel's event_id for deduplication.
+// Pair with the client-side pintrk tag's event_id for deduplication (match on event_id + event_name).
+// event_id is REQUIRED by the Conversions API; offline events can't be deduped.
+// Event names are snake_case here (checkout = purchase, initiate_checkout, view_content, page_visit, ...).
+// Reference: https://developers.pinterest.com/docs/api/v5/events-create
 //
 // Env vars (NEVER commit):
-//   PINTEREST_ADS_ACCESS_TOKEN
-//   PINTEREST_ADS_ADVERTISER_ID
+//   PINTEREST_ADS_ACCESS_TOKEN    OAuth token with ads:write, or a conversion token generated in Ads Manager
+//   PINTEREST_ADS_ADVERTISER_ID   the ad account id
+//   PINTEREST_TEST                optional, "1" to post with ?test=true (events are validated, not recorded)
 
 import crypto from "node:crypto";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+// Email: trim + lowercase. Phone: digits only with country code, symbols removed. Never hash "".
+const normEmail = (e) => (e ? String(e).trim().toLowerCase() : "");
+const normPhone = (p) => (p ? String(p).replace(/\D/g, "").replace(/^0+/, "") : "");
+const hashed = (v) => (v ? [sha256Hex(v)] : undefined);
 
 export async function sendPinterestConversion(event) {
   const accessToken = process.env.PINTEREST_ADS_ACCESS_TOKEN;          // {{PLACEHOLDER}}
@@ -18,29 +25,33 @@ export async function sendPinterestConversion(event) {
     throw new Error("PINTEREST_ADS_ACCESS_TOKEN and PINTEREST_ADS_ADVERTISER_ID must be set");
   }
 
-  const url = `https://api.pinterest.com/v5/ad_accounts/${advertiserId}/events`;
+  if (!event.eventId) throw new Error("event_id is required by the Pinterest Conversions API");
+  const url = `https://api.pinterest.com/v5/ad_accounts/${advertiserId}/events${process.env.PINTEREST_TEST === "1" ? "?test=true" : ""}`;
   const body = {
     data: [{
-      event_name: event.eventName,                                     // e.g. "checkout"
+      event_name: event.eventName,                                     // e.g. "checkout" (= purchase)
       action_source: "web",
       event_time: Math.floor((event.eventTime || Date.now()) / 1000),
       event_id: event.eventId,                                          // dedup with pintrk
       event_source_url: event.url,
       user_data: {
-        em: event.email ? [sha256(event.email)] : undefined,
-        ph: event.phone ? [sha256(event.phone)] : undefined,
-        external_id: event.externalId ? [sha256(event.externalId)] : undefined,
+        em: hashed(normEmail(event.email)),
+        ph: hashed(normPhone(event.phone)),
+        external_id: hashed(event.externalId ? String(event.externalId).trim() : ""),
         client_ip_address: event.ip,
         client_user_agent: event.userAgent,
-        click_id: event.epik
+        click_id: event.epik                                            // _epik cookie / ?epik= param
       },
+      // Limited Data Processing opt-out (US state laws): opt_out true + custom_data.opt_out_type "LDP".
+      ...(event.optOut ? { opt_out: true } : {}),
       custom_data: {
         currency: event.currency,
         value: event.value ? String(event.value) : undefined,
         order_id: event.orderId,
         content_ids: event.contentIds,
         contents: event.contents,
-        num_items: event.numItems
+        num_items: event.numItems,
+        ...(event.optOut ? { opt_out_type: "LDP" } : {})
       }
     }]
   };
@@ -72,7 +83,8 @@ export async function handleConversion(req, res) {
       orderId: req.body.order_id,
       contentIds: req.body.content_ids,
       contents: req.body.contents,
-      numItems: req.body.num_items
+      numItems: req.body.num_items,
+      optOut: req.body.opt_out === true
     });
     return res.status(200).json({ ok: true, result: r });
   } catch (e) {

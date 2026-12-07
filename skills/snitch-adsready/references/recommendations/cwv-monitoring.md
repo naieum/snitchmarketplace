@@ -21,33 +21,37 @@ Catalog for `recommend cwv-monitoring`. Real-user-monitoring tools that capture 
 - **Cons**: You own the dashboard / alerting. Sample-rate decisions are yours.
 - **Best for**: Everyone. Start here.
 
-GA4 wiring:
+GA4 wiring (the library's own pattern, web-vitals 6.x):
 
 ```ts
-import { onLCP, onINP, onCLS, onFCP, onTTFB } from "web-vitals";
+import { onLCP, onINP, onCLS } from "web-vitals";
 
-const send = (metric) => {
-  if (typeof gtag === "function") {
-    gtag("event", metric.name, {
-      value: Math.round(metric.value),
-      metric_id: metric.id,
-      metric_value: metric.value,
-      metric_delta: metric.delta,
-      non_interaction: true
-    });
-  }
-};
+function send({ name, delta, value, id, navigationURL }) {
+  if (typeof gtag !== "function") return;
+  gtag("event", name, {
+    value: delta,            // delta, so the value can be summed — never Math.round(): CLS is a fraction
+    metric_id: id,           // needed to aggregate one page view's reports
+    metric_value: value,
+    metric_delta: delta,
+    page_location: navigationURL, // metrics can arrive late, after a soft navigation
+  });
+}
 
-onLCP(send); onINP(send); onCLS(send); onFCP(send); onTTFB(send);
+const opts = { reportSoftNavs: true }; // per-view metrics for SPA route changes (Chromium 151+)
+onLCP(send, opts); onINP(send, opts); onCLS(send, opts);
 ```
+
+`reportSoftNavs` matters because CrUX now publishes experimental soft-navigation CWV and Google
+aims to fold them into the headline metrics (`06-core-web-vitals.md`). Drop `non_interaction` from
+older snippets — it is a Universal Analytics parameter with no GA4 meaning.
 
 ## Vercel Speed Insights
 
-- **Pricing**: $10/mo per project (Pro tier required); higher for high traffic.
+- **Pricing**: Free on every plan, but shows only a single Real Experience Score. Per-metric CWV (LCP, INP, CLS, FCP, TTFB) and Poor / country / element breakdowns need Speed Insights Plus; on Pro, events beyond the included amount bill at $0.65 per 10k. Check current pricing: https://vercel.com/docs/speed-insights/limits-and-pricing
 - **URL**: https://vercel.com/docs/speed-insights
 - **Install**: `npm i @vercel/speed-insights`; render `<SpeedInsights />` in root layout.
 - **Pros**: Zero config on Vercel. First-party dashboard.
-- **Cons**: Vercel-only. Aggregate dashboard; less drilldown than Calibre/SpeedCurve.
+- **Cons**: Vercel-only. The free tier hides the per-metric numbers an audit needs.
 - **Best for**: Vercel-native projects.
 
 ## Cloudflare Web Analytics
@@ -61,7 +65,7 @@ onLCP(send); onINP(send); onCLS(send); onFCP(send); onTTFB(send);
 
 ## Sentry Performance
 
-- **Pricing**: ~$26/mo (Team) up; transactions priced per-volume.
+- **Pricing**: Team and Business tiers (Business $80/mo billed annually); tracing priced by spans (5M included). Check current pricing: https://sentry.io/pricing/
 - **URL**: https://sentry.io/for/performance/
 - **Install**: `npm i @sentry/browser` (tracing ships inside the browser SDK; the separate `@sentry/tracing` package was folded in and is no longer published).
 - **Pros**: Errors + performance combined. Trace-level INP attribution.
@@ -70,7 +74,7 @@ onLCP(send); onINP(send); onCLS(send); onFCP(send); onTTFB(send);
 
 ## Datadog RUM
 
-- **Pricing**: ~$1.50 per 1k sessions; min $15/mo.
+- **Pricing**: RUM Measure from $0.15 per 1k sessions/month; RUM Investigate (session retention + replay) from $3 per 1k retained sessions (annual billing). Check current pricing: https://www.datadoghq.com/pricing/
 - **URL**: https://www.datadoghq.com/product/real-user-monitoring/
 - **Install**: `npm i @datadog/browser-rum`.
 - **Pros**: Single pane with backend metrics. Strong session replay.

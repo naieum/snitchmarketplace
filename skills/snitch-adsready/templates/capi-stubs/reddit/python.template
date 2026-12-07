@@ -1,78 +1,109 @@
-# Reddit Conversions API — Python stub.
-# Hashes PII with SHA-256, posts to /api/v2.0/conversions/events/<account_id>.
+# Reddit Conversions API v3 — Python stub.
+# Hashes PII with SHA-256, posts to /api/v3/pixels/<pixel_id>/conversion_events.
+# Dedup with the rdt pixel on metadata.conversion_id; events must arrive within two days.
+# Reference: https://ads-api.reddit.com/docs/v3/guides/programs/capi/direct-integration
+#            https://ads-api.reddit.com/docs/v3/guides/programs/capi/migration (v2.0 → v3)
 #
 # Env vars (NEVER commit):
-#   REDDIT_ADS_ACCESS_TOKEN
-#   REDDIT_ADS_ACCOUNT_ID
-#   REDDIT_ADS_PIXEL_ID
+#   REDDIT_ADS_ACCESS_TOKEN   conversion access token (created by a business admin in Events Manager)
+#   REDDIT_ADS_PIXEL_ID       the pixel id from Events Manager — v3 puts it in the URL
+#   REDDIT_TEST_ID            optional — test id from Events Manager → Event Testing
 
 import hashlib
 import os
-from datetime import datetime, timezone
+import re
+import time
 from typing import Any
 
 import requests
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _hashed(v):
+    return _sha256_hex(v) if v else None  # never hash an empty string
+
+
+def _norm_email(email):
+    """Reddit canonicalization: lowercase, drop '+alias', strip periods from the local part."""
+    if not email:
+        return ""
+    e = email.strip().lower()
+    if "@" not in e:
+        return ""
+    local, domain = e.rsplit("@", 1)
+    local = local.split("+", 1)[0].replace(".", "")
+    return f"{local}@{domain}" if local else ""
+
+
+def _norm_phone(phone):
+    """E.164: '+' then country code + number, digits only."""
+    digits = re.sub(r"\D", "", phone) if phone else ""
+    return f"+{digits}" if digits else ""
 
 
 def send_reddit_conversion(
     *,
-    event_type: str,
-    event_id: str | None,
-    event_time=None,
+    tracking_type: str,
+    conversion_id: str | None,
+    event_time_ms: int | None = None,
+    url: str | None = None,
     email: str | None = None,
+    phone: str | None = None,
     external_id: str | None = None,
+    rdt_uuid: str | None = None,
     rdt_cid: str | None = None,
     ip: str | None = None,
     user_agent: str | None = None,
     currency: str | None = None,
     value: float | None = None,
-    quantity: int | None = None,
+    item_count: int | None = None,
     products: list | None = None,
+    ldu: bool = False,
 ) -> dict[str, Any]:
     access_token = os.environ["REDDIT_ADS_ACCESS_TOKEN"]   # {{PLACEHOLDER}}
-    account_id = os.environ["REDDIT_ADS_ACCOUNT_ID"]       # {{PLACEHOLDER}}
     pixel_id = os.environ["REDDIT_ADS_PIXEL_ID"]           # {{PLACEHOLDER}}
-
-    if event_time is None:
-        event_time_iso = datetime.now(tz=timezone.utc).isoformat()
-    elif isinstance(event_time, (int, float)):
-        event_time_iso = datetime.fromtimestamp(event_time, tz=timezone.utc).isoformat()
-    else:
-        event_time_iso = event_time
+    test_id = os.environ.get("REDDIT_TEST_ID")
 
     user = {
-        "email": sha256(email) if email else None,
-        "external_id": sha256(external_id) if external_id else None,
+        "email": _hashed(_norm_email(email)),
+        "phone_number": _hashed(_norm_phone(phone)),
+        "external_id": _hashed(external_id.strip() if external_id else ""),
+        "uuid": rdt_uuid,          # _rdt_uuid first-party cookie
         "ip_address": ip,
         "user_agent": user_agent,
     }
+    user = {k: v for k, v in user.items() if v}
+    if ldu:
+        # Limited Data Use (US state laws): replaces v2's opt_out. Mode is fixed; country/region optional.
+        user["data_processing_options"] = {"modes": ["LDU"]}
 
-    body = {
-        "test_mode": os.environ.get("REDDIT_TEST_MODE") == "true",
-        "events": [{
-            "event_at": event_time_iso,
-            "event_type": {"tracking_type": event_type},
-            "click_id": rdt_cid,
-            "event_metadata": {
-                "currency": currency,
-                "item_count": quantity,
-                "value_decimal": value,
-                "conversion_id": event_id,
-                "products": products,
-            },
-            "user": {k: v for k, v in user.items() if v is not None},
-            "pixel_id": pixel_id,
-        }],
+    metadata = {
+        "conversion_id": conversion_id,   # dedup — same value as the pixel's conversionId
+        "currency": currency,
+        "value": float(value) if value is not None else None,  # double, base currency unit
+        "item_count": item_count,
+        "products": products,
     }
+    event = {
+        "event_at": int(event_time_ms or time.time() * 1000),   # Unix epoch milliseconds (integer)
+        "action_source": "WEBSITE",                              # required in v3
+        "event_source_url": url,                                 # include the click id in the URL when you have it
+        "type": {"tracking_type": tracking_type},                # PAGE_VISIT ... PURCHASE, LEAD, SIGN_UP, CUSTOM
+        "click_id": rdt_cid,                                     # ?rdt_cid= landing-page param
+        "metadata": {k: v for k, v in metadata.items() if v is not None},
+        "user": user,
+    }
+    data: dict[str, Any] = {"events": [{k: v for k, v in event.items() if v is not None}]}
+    if test_id:
+        data["test_id"] = test_id
 
     r = requests.post(
-        f"https://ads-api.reddit.com/api/v2.0/conversions/events/{account_id}",
+        f"https://ads-api.reddit.com/api/v3/pixels/{pixel_id}/conversion_events",
         headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
-        json=body,
+        json={"data": data},
         timeout=5,
     )
     r.raise_for_status()
@@ -81,16 +112,20 @@ def send_reddit_conversion(
 
 def handle_conversion(payload: dict) -> dict:
     return send_reddit_conversion(
-        event_type=payload.get("event_type", "Purchase"),
-        event_id=payload.get("event_id"),
-        event_time=payload.get("conversion_time"),
+        tracking_type=payload.get("tracking_type", "PURCHASE"),
+        conversion_id=payload.get("conversion_id") or payload.get("event_id"),
+        event_time_ms=payload.get("conversion_time_ms"),
+        url=payload.get("url"),
         email=payload.get("email"),
+        phone=payload.get("phone"),
         external_id=payload.get("external_id"),
+        rdt_uuid=payload.get("rdt_uuid"),
         rdt_cid=payload.get("rdt_cid"),
         ip=payload.get("ip"),
         user_agent=payload.get("user_agent"),
         currency=payload.get("currency"),
         value=payload.get("value"),
-        quantity=payload.get("quantity"),
+        item_count=payload.get("item_count"),
         products=payload.get("products"),
+        ldu=payload.get("ldu") is True,
     )

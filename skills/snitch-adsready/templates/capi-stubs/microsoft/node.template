@@ -1,32 +1,90 @@
-// Microsoft / Bing Ads Offline Conversions — Node.js stub.
-// Microsoft Ads doesn't have a real-time CAPI like Meta; offline conversions are uploaded
-// against the UET tag via the Bulk Upload API or by POSTing OfflineConversion entities.
-// This stub records the event server-side and queues it for upload.
+// Microsoft Advertising server-side conversions — Node.js stub. Two senders:
+//   1. sendUetCapiEvent      → UET Conversions API (real-time, server-to-server):
+//      POST https://capi.uet.microsoft.com/v1/{tagId}/events, Authorization: Bearer <UET tag token>.
+//      Not every account has it yet — keep the offline import as the fallback.
+//   2. applyOfflineConversion → Campaign Management v13 OfflineConversions/Apply (msclkid or hashed
+//      email/phone), for outcomes your CRM confirms later.
+// Reference: https://learn.microsoft.com/en-us/advertising/guides/uet-conversion-api-integration
+//            https://learn.microsoft.com/en-us/advertising/campaign-management-service/applyofflineconversions
 //
 // Env vars (NEVER commit):
-//   MICROSOFT_ADS_DEVELOPER_TOKEN
-//   MICROSOFT_ADS_REFRESH_TOKEN
-//   MICROSOFT_ADS_CLIENT_ID
-//   MICROSOFT_ADS_CUSTOMER_ID
-//   MICROSOFT_ADS_ACCOUNT_ID
+//   MICROSOFT_UET_TAG_ID          the UET tag id the conversion goals use
+//   MICROSOFT_UET_CAPI_TOKEN      UI: Edit UET tag → Use Conversions API → Copy Token
+//                                 (or POST /CampaignManagement/v13/UetTagAuthKey/Query {TagId})
+//   MICROSOFT_ADS_DEVELOPER_TOKEN, MICROSOFT_ADS_REFRESH_TOKEN, MICROSOFT_ADS_CLIENT_ID,
+//   MICROSOFT_ADS_CUSTOMER_ID, MICROSOFT_ADS_ACCOUNT_ID   (offline import only)
 //
-// Reference: https://learn.microsoft.com/en-us/advertising/campaign-management-service/applyofflineconversions
+// Adapt the route export to your framework (Express / Fastify / Hono / Next API).
 
 import crypto from "node:crypto";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
 
-/** Refresh OAuth access token using the refresh token. */
+// Microsoft's CAPI email rule: trim; drop dots and any +alias from the local part; lowercase.
+function normalizeEmail(email) {
+  if (!email) return null;
+  const [local, domain] = String(email).trim().toLowerCase().split("@");
+  if (!domain) return null;
+  return `${local.split("+")[0].replace(/\./g, "")}@${domain}`;
+}
+// E.164 with country code ("+14255551234"). Without a country code, omit rather than guess.
+function normalizePhone(phone) {
+  if (!phone) return null;
+  const p = String(phone).replace(/[^\d+]/g, "");
+  return p.startsWith("+") ? p : null;
+}
+const hashOrUndefined = (v) => (v ? sha256Hex(v) : undefined);
+
+/**
+ * UET Conversions API. Pass the same eventId (and eventName) the browser UET event used so
+ * Microsoft dedupes the pair. msclkid is the auto-tagged click id, sent without hyphens.
+ * adStorageConsent: "G" | "D" — events default to granted if omitted; "D" events are not used
+ * for any advertising purpose.
+ */
+export async function sendUetCapiEvent({ eventId, eventName, eventType = "custom", eventTime, eventSourceUrl, msclkid, email, phone, anonymousId, clientIpAddress, clientUserAgent, value, currency, transactionId, adStorageConsent }) {
+  const tagId = process.env.MICROSOFT_UET_TAG_ID;      // {{PLACEHOLDER}}
+  const token = process.env.MICROSOFT_UET_CAPI_TOKEN;  // {{PLACEHOLDER}}
+  if (!tagId || !token) throw new Error("MICROSOFT_UET_TAG_ID and MICROSOFT_UET_CAPI_TOKEN must be set");
+  if (adStorageConsent !== "G" && adStorageConsent !== "D") throw new Error('adStorageConsent must be "G" or "D" — do not rely on the granted default');
+
+  const userData = Object.fromEntries(Object.entries({
+    msclkid: msclkid ? String(msclkid).replace(/-/g, "") : undefined,
+    em: hashOrUndefined(normalizeEmail(email)),
+    ph: hashOrUndefined(normalizePhone(phone)),
+    anonymousId,        // match the VID used by the client-side ID-sync pixel, if you run one
+    clientIpAddress,
+    clientUserAgent
+  }).filter(([, v]) => v));
+  if (!Object.keys(userData).length) throw new Error("need at least one identifier (msclkid, em, ph, anonymousId, …)");
+
+  const event = {
+    eventType,                                                    // "pageLoad" or "custom"
+    eventId,                                                      // dedup with the browser UET event
+    eventName,
+    eventTime: Math.floor((eventTime ? new Date(eventTime).getTime() : Date.now()) / 1000), // seconds, ≤ 90 days old
+    ...(eventSourceUrl ? { eventSourceUrl } : {}),                // required for pageLoad
+    adStorageConsent,
+    userData,
+    customData: Object.fromEntries(Object.entries({ value, currency, transactionId }).filter(([, v]) => v != null))
+  };
+  const res = await fetch(`https://capi.uet.microsoft.com/v1/${encodeURIComponent(tagId)}/events`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ data: [event] }) // up to 1,000 events per batch
+  });
+  if (!res.ok) throw new Error(`UET CAPI failed ${res.status}: ${await res.text()}`);
+  return { ok: true };
+}
+
+/** Refresh OAuth access token using the refresh token (rolls on use — store the new one). */
 async function refreshAccessToken() {
-  const url = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
   const params = new URLSearchParams({
     client_id: process.env.MICROSOFT_ADS_CLIENT_ID,
     refresh_token: process.env.MICROSOFT_ADS_REFRESH_TOKEN,
     grant_type: "refresh_token",
     scope: "https://ads.microsoft.com/msads.manage offline_access"
   });
-  const r = await fetch(url, {
+  const r = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: params.toString()
@@ -36,38 +94,33 @@ async function refreshAccessToken() {
   return data.access_token;
 }
 
-export async function applyOfflineConversion({ msclkid, conversionName, conversionTime, value, currency, email }) {
+/** Offline import. MicrosoftClickId is optional when a hashed email or phone is sent. */
+export async function applyOfflineConversion({ msclkid, conversionName, conversionTime, value, currency, email, phone }) {
   const developerToken = process.env.MICROSOFT_ADS_DEVELOPER_TOKEN; // {{PLACEHOLDER}}
   const customerId = process.env.MICROSOFT_ADS_CUSTOMER_ID;        // {{PLACEHOLDER}}
   const accountId = process.env.MICROSOFT_ADS_ACCOUNT_ID;          // {{PLACEHOLDER}}
-  if (!developerToken || !customerId || !accountId) {
-    throw new Error("MICROSOFT_ADS_DEVELOPER_TOKEN / CUSTOMER_ID / ACCOUNT_ID must be set");
-  }
+  if (!developerToken || !customerId || !accountId) throw new Error("MICROSOFT_ADS_DEVELOPER_TOKEN / CUSTOMER_ID / ACCOUNT_ID must be set");
 
   const accessToken = await refreshAccessToken();
-  const url = "https://campaign.api.bingads.microsoft.com/CampaignManagement/v13/OfflineConversions/Apply";
-
-  const body = {
-    OfflineConversions: [{
-      MicrosoftClickId: msclkid,                    // from msclkid query param at click time
-      ConversionName: conversionName,               // matches the goal in Bing Ads UI
-      ConversionTime: new Date(conversionTime || Date.now()).toISOString(),
-      ConversionValue: value,
-      ConversionCurrencyCode: currency,
-      HashedEmailAddress: email ? sha256(email) : undefined
-    }]
-  };
-
-  const r = await fetch(url, {
+  const conversion = Object.fromEntries(Object.entries({
+    MicrosoftClickId: msclkid,
+    ConversionName: conversionName,                                // matches the goal in the UI
+    ConversionTime: new Date(conversionTime || Date.now()).toISOString(),
+    ConversionValue: value,
+    ConversionCurrencyCode: currency,
+    HashedEmailAddress: hashOrUndefined(normalizeEmail(email)),
+    HashedPhoneNumber: hashOrUndefined(normalizePhone(phone))
+  }).filter(([, v]) => v != null));
+  const r = await fetch("https://campaign.api.bingads.microsoft.com/CampaignManagement/v13/OfflineConversions/Apply", {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${accessToken}`,
-      "DeveloperToken": developerToken,
-      "CustomerId": customerId,
-      "CustomerAccountId": accountId,
+      Authorization: `Bearer ${accessToken}`,
+      DeveloperToken: developerToken,
+      CustomerId: customerId,
+      CustomerAccountId: accountId,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify({ OfflineConversions: [conversion] })
   });
   const data = await r.json();
   if (!r.ok) throw new Error(`Microsoft Ads OfflineConversion failed: ${JSON.stringify(data)}`);
@@ -76,15 +129,22 @@ export async function applyOfflineConversion({ msclkid, conversionName, conversi
 
 export async function handleConversion(req, res) {
   try {
-    const r = await applyOfflineConversion({
-      msclkid: req.body.msclkid,
-      conversionName: req.body.conversion_name || "Purchase",
-      conversionTime: req.body.conversion_time,
-      value: req.body.value,
-      currency: req.body.currency || "USD",
-      email: req.body.email
+    const b = req.body || {};
+    const result = await sendUetCapiEvent({
+      eventId: b.event_id,
+      eventName: b.event_name || "purchase",
+      eventSourceUrl: b.page_url,
+      msclkid: b.msclkid,
+      email: b.email,
+      phone: b.phone,
+      clientIpAddress: req.ip,
+      clientUserAgent: req.headers?.["user-agent"],
+      value: b.value,
+      currency: b.currency || "USD",
+      transactionId: b.transaction_id,
+      adStorageConsent: b.ad_storage_consent // "G" | "D" from your CMP
     });
-    return res.status(200).json({ ok: true, result: r });
+    return res.status(200).json({ ok: true, result });
   } catch (e) {
     return res.status(500).json({ ok: false, error: String(e?.message || e) });
   }

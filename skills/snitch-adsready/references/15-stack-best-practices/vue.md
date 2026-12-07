@@ -8,7 +8,10 @@ Plain Vue 3 SPA without Nuxt has the same caveats as Vite SPA (see `vite-spa.md`
 - Schema.org / meta tags don't reach LLM crawlers without prerendering.
 - Conversion-relevant routes don't fire page-view events without explicit router wiring.
 
-**If ad spend is meaningful, migrate to Nuxt.** Conversion gain typically pays back the migration within a quarter. The fit-matrix tags this as `partial`.
+A SPA is not a readiness verdict (`vite-spa.md`). Consider Nuxt only when a measured problem —
+field LCP on landing pages, pixels missing from the server-rendered HTML a crawler or ad reviewer
+reads, page views lost on route changes — survives the scoped fixes below. The fit-matrix tags
+this as `partial`; that is integration context, not a migration gate.
 
 ## If you can't migrate
 
@@ -65,4 +68,4 @@ Vue 3 → Nuxt is mechanical. Most components transfer; you gain SSR (LCP fixes)
 
 ## Verification
 
-`bash ads-ready.sh state site <url>` — expect partial signal detection unless prerendered. Recommend Nuxt migration in audit Next steps.
+`bash ads-ready.sh state site <url>` — expect partial signal detection unless prerendered. Recommend a Nuxt migration in audit Next steps only when a measured problem survives the scoped fixes.

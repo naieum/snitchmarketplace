@@ -59,12 +59,12 @@ run_analytics_ga4() {
     return 3
   fi
 
-  # 28-day report: sessions, conversions, totalUsers by date.
+  # 28-day report: sessions, key events (GA4 renamed conversions in 2024), totalUsers by date.
   local body
   body='{
     "dateRanges":[{"startDate":"28daysAgo","endDate":"today"}],
     "dimensions":[{"name":"date"}],
-    "metrics":[{"name":"sessions"},{"name":"conversions"},{"name":"totalUsers"},{"name":"engagedSessions"}]
+    "metrics":[{"name":"sessions"},{"name":"keyEvents"},{"name":"totalUsers"},{"name":"engagedSessions"}]
   }'
   local resp
   resp="$(curl -sS \

@@ -33,16 +33,16 @@ Read when something is broken right now: tracking dropped to zero, a conversion 
 
 | Platform | URL |
 |---|---|
-| Google | https://status.cloud.google.com/products/jK6dcZBR1jaDrREoXBnH |
+| Google | https://ads.google.com/status — Google Ads Status Dashboard (Google Ads, the Ads API, Analytics) |
 | Meta | https://metastatus.com/ |
-| Microsoft Advertising | https://status.cloud.microsoft/ |
+| Microsoft Advertising | https://status.ads.microsoft.com/ — Platform Health |
 | LinkedIn | https://www.linkedin-status.com/ |
 | TikTok Business | (no first-party page; @TikTokBusiness on X) |
 | X | (first-party status page retired — api.twitterstat.us now serves an inactive page; watch @XDevelopers on X and https://devcommunity.x.com/) |
-| Pinterest | https://www.pinterestbusinessstatus.com/ |
+| Pinterest | https://www.pintereststatus.com/ (includes Ads Manager, Catalogs, Conversions API) |
 | Reddit | https://www.redditstatus.com/ |
-| Snap | https://status.snap.com/ |
-| Apple Search Ads | https://developer.apple.com/system-status/ |
+| Snap | no official status page found; watch Snap's business help center |
+| Apple Ads | https://developer.apple.com/system-status/ |
 
 ## After the incident
 

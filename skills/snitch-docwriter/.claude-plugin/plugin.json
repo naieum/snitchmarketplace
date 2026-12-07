@@ -1,6 +1,6 @@
 {
   "name": "snitch-docwriter",
-  "description": "Are your technical docs hard to follow? Rewrites them in plain English without changing meaning; a linter flags wording to inspect. |",
+  "description": "Are your technical docs hard to follow? Rewrites them in plain English without changing meaning; a linter flags wording to inspect.",
   "version": "0.6.0",
   "author": {
     "name": "Snitch",

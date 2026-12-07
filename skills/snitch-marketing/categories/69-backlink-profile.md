@@ -17,8 +17,8 @@ Confirm STEP 0.6 classified backlink presence as `minimal` or `established`. If 
    - `Bash curl -s "https://www.google.com/search?q=%22<brand-name>%22"`, free signal of which domains mention the brand (the modern replacement for the dead `link:` operator)
    - A Google Search Console **Links** export, if the user has GSC for the property: free, and the only first-party view of links Google attributes to the site
    - Check Wayback Machine (https://web.archive.org/) for an inbound-link archive (slow, partial)
-2. If Ahrefs / Semrush / Moz API is available (BYO-key, only when the user provides it), pull top 20 referring domains.
-3. Outcome: if the Common Crawl coverage proxy or a GSC Links export returns data, report it (the coverage proxy labeled as a coverage proxy per `references/backlink-commoncrawl.md`) alongside any branded-mention signal. Mark the **referring-domain / anchor-text / toxic-link** portion as **Skip** with reason `requires Ahrefs/Semrush/Moz API access or a GSC Links export` unless the user provides that data. Never claim profile shape from a coverage proxy alone.
+2. If a backlink data source is connected or the user opts in — OpenSEO, DataForSEO, or an Ahrefs / Semrush / Moz key or export they provide — pull the summary and top 20 referring domains (`references/optional-data-sources.md`: offer once, ask before paid calls, label the data as third-party estimates).
+3. Outcome: if the Common Crawl coverage proxy or a GSC Links export returns data, report it (the coverage proxy labeled as a coverage proxy per `references/backlink-commoncrawl.md`) alongside any branded-mention signal. Mark the **referring-domain / anchor-text / toxic-link** portion as **Skip** with reason `requires a backlink data source (OpenSEO, DataForSEO, or a paid SEO tool's export) or a GSC Links export` unless the user provides that data. Never claim profile shape from a coverage proxy alone.
 
 **Source mode, required tool calls:**
 

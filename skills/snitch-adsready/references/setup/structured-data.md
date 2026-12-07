@@ -23,10 +23,12 @@ surface, not an ads one — **call the Skill tool with "snitch-marketing"** for 
 
 ### 1. Confirm the target market's required fields (manual)
 
-Shipping and return-policy disclosure is mandatory for Shopping items in some markets and
-optional in others. Check the Merchant Center requirements for the countries being targeted
-before deciding whether `shippingDetails` and `hasMerchantReturnPolicy` are blockers or
-nice-to-have.
+Merchant Center reads shipping and returns from the feed and account settings first; `Offer`
+markup is a fallback and `Organization` markup the weakest source. If the account already carries
+shipping and return settings for the target countries, the per-offer blocks are optional — keep
+one global return policy under `Organization` markup and point offers at a shared shipping policy
+with `shippingDetails.hasShippingService` `{"@id": …}`. Variants go in a `ProductGroup`
+(`hasVariant`, `variesBy`, `productGroupID`).
 
 ### 2. Apply the Product / Offer starter (auto)
 
@@ -50,7 +52,9 @@ A literal price in a template is a disapproval waiting for the next price change
 | `{{PRICE}}`, `{{CURRENCY_ISO}}` | the same field the checkout charges from |
 | `{{PRICE_VALID_UNTIL}}` | a rolling date computed at build, never a literal |
 | `{{SKU}}`, `{{MPN}}`, `{{GTIN13}}` | the catalog identifiers already used in the feed |
+| `{{AVAILABILITY_URL}}` | the stock state, as `https://schema.org/InStock` / `OutOfStock` / `PreOrder` / `BackOrder` |
 | `{{SHIPPING_COST}}`, `{{COUNTRY_ISO}}` | the shipping table for the target market |
+| `{{RETURN_DAYS}}`, `{{RETURN_FEES_URL}}` | the published return policy (`https://schema.org/FreeReturn`, `ReturnFeesCustomerResponsibility`, …) |
 | `{{RATING_VALUE}}`, `{{REVIEW_COUNT}}` | real aggregate review data, or delete the block |
 
 Delete any block with no real data behind it. Invented ratings are a policy violation, not a
@@ -60,7 +64,7 @@ formatting problem.
 
 | Tool | URL | What it checks |
 |---|---|---|
-| Merchant Center → Diagnostics | https://merchants.google.com/ | item-level disapprovals after the next crawl |
+| Merchant Center → Products → Needs attention | https://merchants.google.com/ | item-level issues after the next crawl |
 | Google Rich Results Test | https://search.google.com/test/rich-results | the block parses and required fields resolve |
 | Schema.org Validator | https://validator.schema.org/ | type / property correctness |
 
@@ -78,3 +82,4 @@ types). Then confirm price and availability in the markup match the feed for the
 - `07-structured-data.md` — which platforms read the markup and the field-by-field reasons.
 - `templates/structured-data/product.starter.json` — the starter this step renders.
 - Google product structured data: https://developers.google.com/search/docs/appearance/structured-data/product
+- Merchant listing markup (shipping/return precedence): https://developers.google.com/search/docs/appearance/structured-data/merchant-listing

@@ -7,11 +7,13 @@
 #   platform_state [act-id]
 #   platform_pixel_signals
 
-# Graph API version. Single source of truth for the meta calls in this skill;
-# the capi-stub templates read META_GRAPH_VERSION from the environment with the
-# same default. Latest as of 2026-09-01 (v26.0, released 2026-07-29):
-# https://developers.facebook.com/docs/graph-api/changelog
-ADSSEC_META_VERSION="${ADSSEC_META_VERSION:-v26.0}"
+# Marketing API version (covers CAPI). Single source of truth for the meta calls
+# in this skill; the capi-stub templates read META_GRAPH_VERSION from the
+# environment with the same default. Latest as of 2026-12-06: v27.0 (released
+# 2026-11-04). Marketing API versions last about a year (v24.0 ended 2026-11-10,
+# v25.0 ends 2027-02-23) and ship about every four months — re-pin at each release.
+# https://developers.facebook.com/docs/marketing-api/marketing-api-changelog
+ADSSEC_META_VERSION="${ADSSEC_META_VERSION:-v27.0}"
 ADSSEC_META_API_BASE="${ADSSEC_META_API_BASE:-https://graph.facebook.com/${ADSSEC_META_VERSION}}"
 
 # Compute appsecret_proof = HMAC-SHA256(access_token, app_secret) hex.
@@ -109,7 +111,7 @@ platform_pixel_signals() {
     "noscript_pixel": "facebook\\.com/tr\\?id=([0-9]+)"
   },
   "consent_partner": false,
-  "consent_method": "fbq('consent','grant'|'revoke') — Meta integrates with Consent Mode v2 via Google's API"
+  "consent_method": "fbq('consent','revoke') before fbq('init') on every page; fbq('consent','grant') after opt-in. Meta does not read Google Consent Mode."
 }
 JSON
 }

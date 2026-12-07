@@ -37,10 +37,11 @@ not the whole audit.
 
 Only findings from these GEO surfaces count toward the GEO score:
 
-- **Crawler access** — Cat 1 + `references/ai-crawler-registry.md` (AI crawler blocked = its
-  severity).
+- **Crawler access and answer controls** — Cat 1 + Cat 82 Layer 1 + `references/ai-crawler-registry.md`
+  (AI crawler blocked by role, Search Console AI exclusion, snippet / grounding directives — each
+  at its Cat 82 severity).
 - **llms.txt** — Cat 82 Layer 1 (recalibrated severity; see that layer's posture note — a missing
-  file is Medium at most, and it deducts here only).
+  file is Low, and it deducts here only).
 - **Citability + answer fitness** — Cat 82 layer 2 + `references/citability-scoring.md`
   (passages outside their answer-surface band, weak front-loading/definition).
 - **Extractability + schema** — Cat 31 (missing JSON-LD) and Cat 32's FAQPage and Organization rows (the markup that backs answer blocks).

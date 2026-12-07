@@ -47,7 +47,7 @@ export default function RootLayout({ children }) {
 }
 ```
 
-Ships optimal loading strategies. Covers Google + YouTube embeds + Maps + Meta Pixel.
+Ships optimal loading strategies for Google only: `GoogleTagManager`, `GoogleAnalytics`, `GoogleMapsEmbed`, `YouTubeEmbed`. Next.js calls it an experimental library. Every other pixel (Meta, TikTok, LinkedIn, OpenAI, …) goes in via `next/script`.
 
 ## Server-side CAPI
 
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
 
 ## CSP / security headers
 
-`headers()` in `next.config.js`. For nonce-based CSP, generate in `middleware.ts` and pass via `cspNonce` header. Vercel + Cloudflare Pages support edge middleware natively.
+`headers()` in `next.config.js` for static policies. For a nonce-based CSP (Next 16), generate the nonce in `proxy.ts` and set it on the request as `x-nonce` plus the request `Content-Security-Policy` header; Next reads the nonce from that header and stamps its own scripts. Nonce pages render dynamically — static optimization and ISR are disabled and Partial Prerendering is incompatible — so for static ad landing pages prefer a hash-based policy (Next offers experimental SRI hashes). Source: https://nextjs.org/docs/app/guides/content-security-policy
 
 ## Verification
 

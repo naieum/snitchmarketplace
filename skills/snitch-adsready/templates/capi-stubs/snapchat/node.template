@@ -1,43 +1,54 @@
 // Snap Conversions API v3 — Node.js stub.
 // Hashes PII with SHA-256, posts to https://tr.snapchat.com/v3/<pixel_id>/events.
-// Pair with the client-side snaptr pixel's client_dedup_id for deduplication.
+// Pair with the client-side snaptr pixel's client_dedup_id for deduplication (event_id ↔ client_dedup_id;
+// for PURCHASE also custom_data.order_id ↔ pixel transaction_id). Snap dedups within 48h.
+// Reference: https://developers.snap.com/api/marketing-api/Conversions-API/UsingTheAPI
+//            https://developers.snap.com/api/marketing-api/Conversions-API/Parameters
 //
 // Env vars (NEVER commit):
-//   SNAPCHAT_ADS_ACCESS_TOKEN
+//   SNAPCHAT_CAPI_TOKEN      Conversions API token: Ads Manager → Business Details → Conversions API Tokens
+//                            (Organization Admin only; does not expire). Not the OAuth Marketing API token.
 //   SNAPCHAT_ADS_PIXEL_ID
+//   SNAPCHAT_VALIDATE        optional, "1" to post to /events/validate instead of recording
 
 import crypto from "node:crypto";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+// Email: trim + lowercase. Phone: digits with country code; strip "+", a leading "00", and a leading "0".
+const normEmail = (e) => (e ? String(e).trim().toLowerCase() : "");
+const normPhone = (p) => (p ? String(p).replace(/\D/g, "").replace(/^0+/, "") : "");
+const hashed = (v) => (v ? [sha256Hex(v)] : undefined); // never hash an empty string
 
 export async function sendSnapConversion(event) {
-  const accessToken = process.env.SNAPCHAT_ADS_ACCESS_TOKEN;     // {{PLACEHOLDER}}
+  const capiToken = process.env.SNAPCHAT_CAPI_TOKEN;             // {{PLACEHOLDER}}
   const pixelId = process.env.SNAPCHAT_ADS_PIXEL_ID;             // {{PLACEHOLDER}}
-  if (!accessToken || !pixelId) {
-    throw new Error("SNAPCHAT_ADS_ACCESS_TOKEN and SNAPCHAT_ADS_PIXEL_ID must be set");
+  if (!capiToken || !pixelId) {
+    throw new Error("SNAPCHAT_CAPI_TOKEN and SNAPCHAT_ADS_PIXEL_ID must be set");
   }
 
-  const url = `https://tr.snapchat.com/v3/${pixelId}/events`;
+  const path = process.env.SNAPCHAT_VALIDATE === "1" ? "events/validate" : "events";
+  // The token travels as the access_token query parameter (Snap's documented form).
+  const url = `https://tr.snapchat.com/v3/${encodeURIComponent(pixelId)}/${path}?access_token=${encodeURIComponent(capiToken)}`;
   const body = {
     data: [{
       event_name: event.eventName,                               // e.g. "PURCHASE"
       event_time: Math.floor((event.eventTime || Date.now()) / 1000),
-      action_source: "WEB",
-      event_source_url: event.url,
+      action_source: "WEB",                                       // WEB | OFFLINE | MOBILE_APP
+      event_source_url: event.url,                                // full landing URL lets Snap read ScCid too
       event_id: event.eventId,                                    // dedup with snaptr client_dedup_id
       user_data: {
-        em: event.email ? [sha256(event.email)] : undefined,
-        ph: event.phone ? [sha256(event.phone)] : undefined,
-        external_id: event.externalId ? [sha256(event.externalId)] : undefined,
+        em: hashed(normEmail(event.email)),
+        ph: hashed(normPhone(event.phone)),
+        external_id: hashed(event.externalId ? String(event.externalId).trim() : ""),
         client_ip_address: event.ip,
         client_user_agent: event.userAgent,
-        sc_click_id: event.scid                                   // _scid cookie / scid query param
+        sc_click_id: event.scClickId,                             // ?ScCid= landing-page param (do not hash)
+        sc_cookie1: event.scCookie1                               // _scid first-party cookie (do not hash)
       },
       custom_data: {
         currency: event.currency,
-        value: event.value,
-        order_id: event.orderId,
+        value: event.value != null ? Number(event.value) : undefined,
+        order_id: event.orderId,                                  // = pixel transaction_id for PURCHASE dedup
         content_ids: event.contentIds,
         num_items: event.numItems
       }
@@ -46,7 +57,7 @@ export async function sendSnapConversion(event) {
 
   const r = await fetch(url, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
   const data = await r.json();
@@ -64,7 +75,8 @@ export async function handleConversion(req, res) {
       externalId: req.body.external_id,
       ip: req.headers["x-forwarded-for"]?.split(",")[0] || req.socket?.remoteAddress,
       userAgent: req.headers["user-agent"],
-      scid: req.body.scid,
+      scClickId: req.body.sc_click_id,    // captured from ?ScCid=
+      scCookie1: req.body.scid_cookie,    // _scid cookie value
       url: req.body.url,
       currency: req.body.currency,
       value: req.body.value,

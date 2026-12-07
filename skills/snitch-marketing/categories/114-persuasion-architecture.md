@@ -60,7 +60,7 @@ Each element below is judged from a quoted artifact, never from an impression. S
 
 **Trust (Section 2):** testimonial blocks (name, title, company, quantified result), customer-logo bars, third-party review badges, guarantee / refund / "cancel anytime" strings, security seals near payment fields, the About / team route.
 
-**Motivation (Section 3):** outcome language in headings vs feature nouns, before/after or use-case sections, pricing-page value framing, comparison or alternatives routes.
+**Motivation (Section 3):** outcome language in headings vs feature nouns, before/after or use-case sections, pricing-page value framing, comparison or alternatives routes. For identity or transformation promises, trace the current state, desired state, and product bridge below.
 
 **Friction (Section 4):** every `<form>` on the conversion path — field count, required vs optional marking, `label` association, `autocomplete` tokens, card-required-for-trial copy, number of steps between the primary CTA and completion.
 
@@ -115,10 +115,23 @@ Cross-reference: Cat 74 (customer feedback), Cat 60 (trust artifacts), Cat 75 (b
 - Is there identity language naming who this is for? Quote it.
 - Is any urgency signal present, and is it backed by a real deadline or a real count? Quote the mechanism, not just the copy.
 
-**Finding when:** every heading is a feature noun with no outcome; urgency is asserted with no enforcing mechanism (a timer that resets on reload, a stock count that never changes) — that is a dark pattern and takes the overlay below, not a section note.
+**Buyer self-discrepancy, when the copy uses identity or transformation.** Read the relevant audience context and customer language if available, then trace the promise across the inspected conversion path:
+
+| Part | What to evidence |
+|---|---|
+| Actual self / current state | The buyer's present situation or self-description, quoted from the page or supplied customer material. Label on-page inference; do not diagnose how visitors feel. |
+| Ideal self / wanted state | Who the buyer wants to become, or the capability or outcome they want. Quote it; a practical outcome can suffice without an identity label. |
+| Ought self / felt responsibility | A responsibility the buyer feels they should meet. Quote its source; role stereotypes do not establish a buyer's values or obligations. This is an alternative to an ideal-self appeal, not a required extra. |
+| Product bridge | The visible explanation of how the product helps close the gap: a relevant capability, workflow, demonstration, or case study on the inspected path. Quote the connection. A purchase CTA alone does not explain it. |
+
+Use this as a copy-analysis lens, not proof of a visitor's psychology or a guaranteed conversion effect. The page need not name the three selves, evoke distress, or use a before/after formula. Do not require both ideal and ought appeals. When audience evidence is absent, mark the judgment about whether buyers share the stated aspiration or duty **Skip**, naming the missing input; the visible promise and bridge remain auditable. Functional copy without an identity or transformation promise can Pass on its ordinary outcome framing.
+
+**Finding when:** every heading is a feature noun with no outcome; an explicit identity or transformation promise has no explanation connecting the product to that promised change across the inspected conversion path (quote the promise and enumerate the surfaces searched, including relevant linked explanations); urgency is asserted with no enforcing mechanism (a timer that resets on reload, a stock count that never changes) — that is a dark pattern and takes the overlay below, not a section note.
+
+An absent bridge is a Medium argument gap, not proof that the product cannot deliver. A demonstrably false or unsupported result claim goes to Cat 117; cross-reference rather than double-count the same defect. A self-discrepancy appeal that shames refusal or uses deception takes the existing ethics overlay, with the exact wording and boundary-test evidence; never recommend increasing shame or inventing a duty to widen the gap. Truthful, respectful aspiration and responsibility copy are not dark patterns by themselves. If the fix requires choosing the audience's aspiration, call the Skill tool with "snitch-cmo"; if it requires rebuilding one page's persuasion arc, call the Skill tool with "snitch-focusedcopy".
 **Pass reads like:** "Pass — `/` and `/for/agencies` read: headings state outcomes ('Ship the audit in an afternoon'), the comparison section quantifies the manual alternative, no urgency mechanism present (nothing to verify)."
 
-**Models in play:** JTBD. Loss aversion / prospect theory. Identity / unity. Scarcity — only when genuine.
+**Models in play:** JTBD. Self-discrepancy (actual / ideal / ought self). Loss aversion / prospect theory. Identity / unity. Scarcity — only when genuine.
 
 Cross-reference: Cat 81 (positioning). Segment definition and wedge scoring are strategy generation, not a site audit — call the Skill tool with "snitch-cmo" when the fix is "decide who this is for".
 
@@ -233,6 +246,7 @@ Fix order: dark patterns first (they are blocking and, in places, illegal), then
 - Pre-launch sites with no customers: Sections 2 and 7 will carry Skips, and that is the correct output.
 - Internal tools and relationship-sold B2B products where the marketing site is a placeholder rather than a conversion surface.
 - Absent urgency mechanisms. No urgency is never a finding; fake urgency always is.
+- No identity appeal, no ought-self appeal, or no explicit negative current-state statement. A clear functional outcome can Pass without any of them; do not prescribe emotional tension as a universal requirement.
 - A page outside the seven surfaces — careers, legal, changelog, status. A thin jobs page is not a Trust or Emotional-resonance defect; it is a page this category's table does not cover.
 - A first-party assertion standing where third-party proof would be stronger. It is graded as what it is (Section 5 voice, Section 6 risk reversal); the missing attributed proof is the Section 2 Finding, and the assertion is not a second one.
 - A deliberate one-tier price with no anchor, where the pricing page says why.
@@ -254,6 +268,7 @@ Severity attaches to the finding, not to a section total:
 - No proof of either class on a commercial page, **or** no attributed proof on a commercial page when only first-party assertions (a guarantee, a founder quote, a self-reported number) carry the trust load; card required for a "free" trial with no pre-commitment disclosure → High.
 - Attributed proof exists somewhere on the site but not on the page carrying the paid CTA; anonymous-only testimonials (quotes with no name, role or company) → Medium.
 - Story, community or free artifact absent from the conversion path when the brand has one elsewhere → Medium.
+- Explicit identity or transformation promise with no product bridge on the inspected conversion path → Medium. Missing audience evidence alone is a Skip of buyer-fit judgment, never this Finding.
 - Unnecessary required fields, competing equal-weight CTAs, unmarked recommended tier, bare confirmation surface → Medium.
 - Missing progress indicator, FAQ that misses the page's own objections → Low.
 

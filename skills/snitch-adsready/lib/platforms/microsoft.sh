@@ -52,8 +52,8 @@ platform_state() {
   local dt="$MICROSOFT_ADS_DEVELOPER_TOKEN"
   local acct="${MICROSOFT_ADS_ACCOUNT_ID:-0}"
 
-  # REST binding of Campaign Management v13 (SOAP is feature-frozen Oct 1 2026,
-  # decommissioned Jan 31 2027). Paths follow Get<Entity>ByX → <Entity>/QueryByX.
+  # REST binding of Campaign Management v13 (SOAP stays fully supported through
+  # Jan 31 2027, then is deprecated). Paths follow Get<Entity>ByX → <Entity>/QueryByX.
   local camp_body
   camp_body="$(jq -n --arg acct "$acct" '{AccountId:($acct|tonumber? // 0), CampaignType:"Search Shopping DynamicSearchAds Audience PerformanceMax"}')"
   local goal_body='{"ConversionGoalIds":null,"ConversionGoalTypes":"Url Duration PagesViewedPerVisit Event AppInstall OfflineConversion InStoreTransaction"}'
@@ -101,8 +101,8 @@ platform_pixel_signals() {
     "library": "bat\\.bing\\.com/bat\\.js",
     "uetq_global": "var\\s+uetq\\s*="
   },
-  "consent_partner": true,
-  "consent_method": "window.uetq.push('consent', 'update', { ad_storage: 'granted'|'denied' }) — UET integrates with Google Consent Mode v2"
+  "consent_partner": false,
+  "consent_method": "UET's own consent mode: window.uetq.push('consent','default',{ad_storage:'denied'}) before the tag, then 'update' on opt-in. Required for EEA/UK/CH visitors since 2025-05-05; UET does not read Google's gtag consent calls. Server events: adStorageConsent G|D (defaults to granted)."
 }
 JSON
 }

@@ -6,7 +6,7 @@ license: MIT with Commons Clause
 compatibility: Standalone skill — runs in any AI coding tool that loads Agent Skills. Pure guidance; no server, tools, or external calls required.
 metadata:
   author: Snitch
-  version: 0.13.1
+  version: 0.13.2
   homepage: https://snitchplugin.com
 ---
 
@@ -80,11 +80,11 @@ hands the other over by name. The confusions below settle the pairs that come up
 |---|---|
 | Attacker impact (vulnerabilities, CWE/OWASP, compliance evidence) | `snitch-security` |
 | What a caller can make an AI voice agent do, spend, or say (telephony webhooks, speech injection, tool and dial control, toll fraud, recordings, consent and AI-disclosure rules) | `snitch-voice` |
-| Search and traffic outcomes (SEO, GEO/AI citation, schema, CWV contributors) | `snitch-marketing` |
+| Search and traffic outcomes (SEO, GEO/AI citation and being recommended by AI assistants for free, schema, CWV contributors) | `snitch-marketing` |
 | WCAG 2.2 AA conformance and the legal exposure a failure carries (ADA, Section 508, the European Accessibility Act) | `snitch-ada` |
 | Whether the site is built to serve people in their own language and script (i18n readiness: strings, plurals, locale formatting, RTL, catalogs) | `snitch-ada` |
 | The user's decision path (clarity, persuasion, action feedback, usability, UI copy) | `snitch-ux` |
-| Ad-platform requirements (pixels, CAPI, conversion tracking, Consent Mode v2, ads.txt) | `snitch-adsready` |
+| Ad-platform requirements (pixels, CAPI, conversion tracking, Consent Mode v2, ads.txt), including ChatGPT ads and the paid / feed-driven AI surfaces (ads in AI Overviews, AI Mode and Copilot; AI shopping feeds; agent-placed orders) | `snitch-adsready` |
 | Store policy and upload gates (App Store / Play review, privacy declarations) | `snitch-storeready` |
 | A controlled-language rule set — "audit my docs", "does this sound like AI" | `snitch-docwriter` |
 | Film staging, shot coverage, continuity, and the intended screen experience | `snitch-director` |
@@ -132,6 +132,16 @@ The classic confusions, settled:
   any of it hurts SEO or trust — → marketing; whether tracking has the consent surface the
   *stores* require → storeready. A pixel that is present but whose wiring can't be judged from
   the page is marketing's cue to hand over to adsready.
+- **Paid search**: whether the site and budget can carry the campaign the user will run —
+  measurability, landing page per keyword group, keyword CPC and budget against the bid
+  strategy's conversion floor → adsready; competitor ad copy, ad-library presence and
+  defensive brand-bidding strategy → marketing. Neither creates or edits campaigns.
+- **AI assistants**: a paid placement (ChatGPT, AI Overviews / AI Mode, Copilot ads), the ad and
+  feed crawlers it needs (`OAI-AdsBot`, `AdsBot-Google`, `Storebot-Google`), the product-feed
+  attributes that switch on AI shopping or checkout, and how agent-placed orders are measured →
+  adsready; being cited or recommended for free — answer inclusion, llms.txt, grounding opt-outs,
+  crawler policy for organic answers, agent-commerce signals on the page → marketing. A training
+  crawler (GPTBot, Google-Extended) is never an ads question.
 - **Core Web Vitals and security headers**: read as a paid-media input — the field metrics an
   ad platform folds into Quality Score, and the CSP / header change a pixel needs before it can
   fire — → adsready; read as the contributors that cost search rankings (render-blocking, image

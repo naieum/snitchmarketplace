@@ -4,11 +4,11 @@
 |---|---|
 | Web tag | X Universal Website Tag — `twq` (a.k.a. "X Pixel") |
 | Identifiers | Pixel id (lowercase alphanumeric, ~6 chars), Ads account id |
-| Server-side | **X Ads CAPI** — `ads-api.x.com/12/measurement/conversions/<account-id>` |
+| Server-side | **X Conversion API** — `ads-api.x.com/12/measurement/conversions/<pixel_id>`; app events `…/12/accounts/<account_id>/measurement/app_conversions` (2026-10-29) |
 | Account model | X Account → Ads account → campaign |
-| Marketing API | `ads-api.x.com/12` (REST) |
-| Auth | **OAuth 1.0a** (consumer key/secret + access token/secret); bearer alone insufficient for most Ads endpoints |
-| Consent | NOT a Consent Mode v2 partner — gate via CMP |
+| Marketing API | `ads-api.x.com/12` (REST; still the only version, deprecation TBD). First-party X Ads MCP server at `https://ads-api.x.com/mcp` (OAuth 2.0 `ads.read` / `ads.write`; read-only mode since 2026-11-10) |
+| Auth | **OAuth 1.0a** (consumer key/secret + access token/secret) for custom code; the Conversion API also accepts an Events Manager token in `X-Pixel-Token` (the official server-side GTM path) |
+| Consent | No documented consent call — gate the pixel load via the CMP |
 
 Universal: pixel + CAPI dedup in `02-pixel-foundations.md`; consent in `04-consent-and-cmp.md`.
 
@@ -26,15 +26,16 @@ Universal: pixel + CAPI dedup in `02-pixel-foundations.md`; consent in `04-conse
 
 Event types: `Purchase`, `Sign Up`, `Site Visit`, `Page View`, `Custom`, `Add To Cart`, `Add To Wishlist`, `Subscribe`, `Start Trial`, `Initiate Checkout`, `Add Payment Info`, `Search`, `View Content`, `Lead`, `Complete Registration`, `Contact`, `Customize Product`, `Donate`, `Find Location`, `Schedule`, `Submit Application`.
 
-Set event-type when creating in the Ads UI; pass `tw-sale-amount` and `twclid` for purchase value attribution.
+Set event-type when creating in the Ads UI. The pixel event carries `value`, `currency` and `conversion_id` (the legacy UWT `tw-sale-amount` is superseded); `twclid` is captured from the landing URL.
 
 ## CAPI
 
-- Endpoint: `POST https://ads-api.x.com/12/measurement/conversions/<account_id>`
-- Auth: OAuth 1.0a signed request.
-- Body: `{ "conversions": [ { "conversion_time": "<ISO8601>", "event_id": "tw-pixel-event-id", "identifiers": [ { "twclid": "<click-id>" }, { "hashed_email": "<sha256>" } ], "number_items": 1, "price_micros": 9900000, "currency": "USD", "conversion_id": "<dedupe-key>" } ] }`
+- Endpoint: `POST https://ads-api.x.com/12/measurement/conversions/<pixel_id>`
+- Auth: OAuth 1.0a signed request (or `X-Pixel-Token` from Events Manager).
+- Body: `{ "conversions": [ { "conversion_time": "<ISO8601>", "event_id": "<Events Manager event id, fixed per conversion type>", "identifiers": [ { "twclid": "<click-id>" }, { "hashed_email": "<sha256 of trimmed lowercase email>" }, { "hashed_phone_number": "<sha256 of E.164 incl. +>" } ], "number_items": 1, "value": "99.00", "price_currency": "USD", "conversion_id": "<per-occurrence dedupe key>" } ] }`
+- At least one of `twclid`, email or phone; IP address or user agent only count alongside a second identifier.
 - **TWCLID**: capture from `?twclid=...` — primary match identifier.
-- **Dedup**: same `conversion_id` between pixel + CAPI.
+- **Dedup**: same `conversion_id` between pixel + CAPI. `event_id` is the conversion *type*, not a dedup key.
 
 ## Consent integration
 
@@ -54,14 +55,17 @@ X has no runtime consent API on the pixel:
 ## Notable extras
 
 - **OAuth 1.0a complexity**: most engineers expect bearer-only auth; almost all writes + most reads require OAuth 1.0a HMAC-SHA1. Skill includes inline signer in `lib/platforms/x.sh`. Confirm with `state platform x` that the signature path works.
-- **Conversion expiry windows**: configurable per-event 1d / 7d / 14d post-engagement. Shorter-window-first vs. Meta's 7d/1d default.
-- **API access tier**: X Ads API gated — Free / Basic does NOT include Ads API. Pro tier or Ads-API approval required.
+- **Conversion windows**: configurable per event in Events Manager; confirm the options there (not verified against a current official page).
+- **API access**: the X API moved to pay-per-use pricing on 2026-02-06. Ads API access is a per-app application at "Conversion Only" or "Standard" level — apply before building.
 
 ## Cited URLs
 
 - X Ads API: <https://developer.x.com/en/docs/x-ads-api>
 - Getting started: <https://developer.x.com/en/docs/x-ads-api/getting-started>
-- Conversions API: <https://developer.x.com/en/docs/x-ads-api/measurement/api-reference/conversions>
+- Web conversions (Conversion API): <https://docs.x.com/x-ads-api/measurement/web-conversions>
+- Server-side GTM field mapping: <https://docs.x.com/x-ads-api/measurement/gtm-server-side>
+- X Ads MCP: <https://docs.x.com/x-ads-api/mcp>
+- Ads API access levels: <https://docs.x.com/x-ads-api/getting-started/step-by-step-guide>
 - Pixel install: <https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites>
 - Custom audiences: <https://developer.x.com/en/docs/x-ads-api/audiences/api-reference/custom-audiences>
 - OAuth 1.0a: <https://developer.x.com/en/docs/authentication/oauth-1-0a>

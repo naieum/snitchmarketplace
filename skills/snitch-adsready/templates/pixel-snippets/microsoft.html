@@ -1,5 +1,7 @@
 <!-- Microsoft Advertising UET tag — https://help.ads.microsoft.com/apex/index/3/en/56684 -->
-<!-- Replace {{UET_TAG_ID}}. UET integrates with Google Consent Mode v2 via uetq.push('consent', 'update', ...). -->
+<!-- Replace {{UET_TAG_ID}}. UET has its own consent mode (ad_storage only) and does not read Google's gtag consent calls:
+     set window.uetq.push('consent','default',{'ad_storage':'denied'}) BEFORE this tag for EEA/UK/CH visitors
+     (required since 2025-05-05), then uetq.push('consent','update',{'ad_storage':'granted'}) on opt-in. -->
 <script>
   (function(w,d,t,r,u)
   {

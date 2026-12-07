@@ -1,5 +1,8 @@
 <!-- Snap Pixel — https://businesshelp.snapchat.com/s/article/snap-pixel-about -->
 <!-- Replace {{SNAP_PIXEL_ID}}. Use user_email / user_phone_number (hashed) for advanced matching. -->
+<!-- Consent: Snap documents no consent call — render this snippet only after the CMP's marketing category
+     is granted. For CAPI dedup pass client_dedup_id (and transaction_id on PURCHASE) matching the server's
+     event_id / order_id: snaptr('track', 'PURCHASE', { client_dedup_id: '<id>', transaction_id: '<order-id>' }); -->
 <script>
   (function(e,t,n){if(e.snaptr)return;var a=e.snaptr=function()
   {a.handleRequest?a.handleRequest.apply(a,arguments):a.queue.push(arguments)};

@@ -11,12 +11,14 @@ ranking effect from these metrics alone.
 | **INP** Interaction to Next Paint | ≤ 200ms | 200-500ms | > 500ms |
 | **CLS** Cumulative Layout Shift | ≤ 0.1 | 0.1-0.25 | > 0.25 |
 
-Field data (CrUX) > lab data (Lighthouse). Field is what Google and the user actually experience; lab is your faster iteration loop.
+Field data (CrUX) > lab data (Lighthouse). Field is what Google and the user actually experience; lab is your faster iteration loop. Thresholds and the 75th-percentile assessment are unchanged as of 2026-12.
+
+**Incoming 2027 — soft navigations.** CrUX added experimental `experimental_largest_contentful_paint_with_softnavs`, `…interaction_to_next_paint_with_softnavs` and `…cumulative_layout_shift_with_softnavs` on 2026-10-13. Google aims to fold them into the headline CWV and Search Console in May 2027, subject to feedback. Single-page-app landing pages will then be scored per in-app view, not per hard load — read the experimental metrics now so an SPA isn't surprised. Source: <https://web.dev/blog/crux-experimental-soft-navs>.
 
 ## `state crux` vs `state lighthouse`
 
 - **`state crux`**: 28-day rolling Chrome User Experience Report. Uses PageSpeed Insights API. Free; `PSI_API_KEY` raises quota.
-- **`state lighthouse`**: synthetic lab run via local lighthouse CLI. Falls back to PSI category scores if not installed (`npm i -g lighthouse`).
+- **`state lighthouse`**: synthetic lab run via local lighthouse CLI. Falls back to PSI category scores if not installed (`npm i -g lighthouse`; Lighthouse 13.x needs Node ≥ 22.19). Lighthouse 13 replaced many performance audits with `*-insight` ids (e.g. `render-blocking-resources` → `render-blocking-insight`) and dropped the PWA category — map old audit names before quoting them.
 
 CrUX does not publish a fixed visitor threshold. Missing field data can reflect eligibility
 or insufficient samples; mark it unknown and label any Lighthouse result as lab, not field.
@@ -67,7 +69,7 @@ Off-main-thread tag execution via Partytown is one of the biggest INP wins. Astr
 
 1. `state lighthouse <url>` for instant lab feedback.
 2. Record the field collection window; rolling data mixes old and new experiences after a fix.
-3. `state crux <url> mobile` to confirm field improved.
+3. `state crux <url> mobile` to confirm field improved. For a clean before/after, the CrUX History API (`records:queryHistoryRecord`) gives weekly periods (25 by default, up to 40; API key required) instead of one 28-day window: <https://developer.chrome.com/docs/crux/history-api>.
 4. Cross-check Search Console → Core Web Vitals report.
 
 ## When CWV can't be saved without rework
@@ -80,6 +82,6 @@ Compare scoped optimizations before proposing a migration; no framework guarante
 ## See also
 
 - `05-quality-and-engagement-signals.md` — CWV maps to Quality Score.
-- `references/recommendations/lighthouse-runner.md` — CI runners.
-- `references/recommendations/cwv-monitoring.md` — RUM tools.
+- `references/recommendations/lighthouse-runner.md` — CI runners and the Lighthouse 13 audit renames.
+- `references/recommendations/cwv-monitoring.md` — RUM tools and the soft-navigation-ready web-vitals snippet.
 - web.dev: https://web.dev/articles/vitals

@@ -76,7 +76,7 @@ GEO readiness: **{score}/100**
 | ... | | ... |
 | **Total** | | **{score}** |
 
-Only GEO-surface findings feed the score (crawler access, llms.txt, citability/answer-fitness, extractability+schema, brand authority, multi-LLM). Never show the number without this itemized derivation — an unexplained score is the vanity metric this skill avoids.
+Only GEO-surface findings feed the score (crawler access and answer controls, llms.txt, citability/answer-fitness, extractability+schema, brand authority, multi-LLM). Never show the number without this itemized derivation — an unexplained score is the vanity metric this skill avoids.
 
 ## What needs work
 

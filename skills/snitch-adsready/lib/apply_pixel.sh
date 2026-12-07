@@ -11,7 +11,7 @@
 # Exports:
 #   apply_pixel <platform>
 
-ADSSEC_PIXEL_PLATFORMS=(google meta microsoft linkedin tiktok x pinterest reddit snapchat apple)
+ADSSEC_PIXEL_PLATFORMS=(google meta microsoft linkedin tiktok x pinterest reddit snapchat apple openai)
 
 # _pixel_template <platform> -> path to template (or empty + return 1)
 _pixel_template() {
@@ -38,6 +38,7 @@ _pixel_signature() {
     reddit)    printf 'rdt\\(|www\\.redditstatic\\.com/ads' ;;
     snapchat)  printf 'snaptr\\(|sc-static\\.net/scevent' ;;
     apple)     printf 'AdAttributionKit|SKAdNetwork' ;;
+    openai)    printf 'oaiq\\(|bzrcdn\\.openai\\.com' ;;
     *)         printf 'NO_SIGNATURE' ;;
   esac
 }
@@ -47,7 +48,7 @@ _pixel_signature() {
 # vendor in source or package.json. Signatures match lib/detect.sh's
 # `_det_consent_libs`; keep the two in step.
 _pixel_consent_signal() {
-  local pat="gtag\\('consent'|__tcfapi|OneTrust|optanon|[Cc]ookiebot|iubenda\\.com|_iub|cookieyes\\.com|termly\\.io|osano\\.com|klaroConfig|klaro\\.js|tarteaucitron|[Cc]ookie[Cc]onsent"
+  local pat="gtag\\([[:space:]]*[\"']consent[\"']|__tcfapi|OneTrust|optanon|[Cc]ookiebot|iubenda\\.com|_iub|cookieyes\\.com|termly\\.io|osano\\.com|klaroConfig|klaro\\.js|tarteaucitron|[Cc]ookie[Cc]onsent"
   grep -RIEq \
     --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=dist \
     --exclude-dir=build --exclude-dir=out --exclude-dir=.git \

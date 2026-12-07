@@ -1,49 +1,54 @@
-// Apple Search Ads — Node.js stub.
+// Apple Ads — Node.js stub. (Apple Search Ads was renamed Apple Ads on 2025-04-14.)
 // Apple has no event-stream CAPI like Meta. This stub does TWO jobs:
-//   1) Mints a JWT for the Search Ads Campaign Management API (lets your server read campaigns).
-//   2) Receives SKAdNetwork (and AdAttributionKit on iOS 17.4+) postbacks at the configured URL,
-//      verifies the signature against Apple's public key, and forwards normalized conversion
-//      events to your warehouse.
+//   1) Mints the client-secret JWT and exchanges it for an Apple Ads Platform API token
+//      (lets your server read campaigns). The Platform API (https://api.ads.apple.com/v1)
+//      supersedes the Campaign Management API v5, which Apple sunsets 2027-01-26.
+//   2) Receives AdAttributionKit postbacks, verifies Apple's JWS signature against Apple's
+//      published P-256 keys, de-duplicates on postback-identifier, and hands verified
+//      conversions to your store. SKAdNetwork postbacks use a different signature scheme —
+//      leave those to your MMP or implement Apple's SKAdNetwork verification separately.
 //
 // Env vars (NEVER commit):
-//   APPLE_SEARCH_ADS_PRIVATE_KEY  PEM-encoded ECDSA P-256 private key (multi-line; base64 fine).
-//   APPLE_SEARCH_ADS_TEAM_ID          also the OAuth client_id.
-//   APPLE_SEARCH_ADS_KEY_ID
-//   APPLE_SEARCH_ADS_ORG_ID
+//   APPLE_ADS_PRIVATE_KEY   PEM EC P-256 private key you generated with
+//                           `openssl ecparam -genkey -name prime256v1 -noout` (SEC1 or PKCS8 both fine)
+//   APPLE_ADS_CLIENT_ID     clientId from Apple Ads → Account Settings → API (JWT `sub`, token client_id)
+//   APPLE_ADS_TEAM_ID       teamId — a separate value (JWT `iss`)
+//   APPLE_ADS_KEY_ID        keyId (JWT header `kid`)
+//   APPLE_ADS_AD_ACCOUNT_ID ad account to scope requests (X-AP-Context: adAccountId=<id>)
 //
-// Reference: https://developer.apple.com/documentation/apple_search_ads/implementing_oauth_for_the_apple_search_ads_api
-//            https://developer.apple.com/documentation/storekit/skadnetwork
-//            https://developer.apple.com/documentation/adattributionkit
+// Reference: https://developer.apple.com/documentation/apple-ads-platform-api/implementing-oauth-for-the-apple-ads-platform-api
+//            https://developer.apple.com/documentation/adattributionkit/verifying-a-postback
+// Info.plist: AttributionCopyEndpoint (AdAttributionKit) / NSAdvertisingAttributionReportEndpoint (SKAdNetwork)
+// point Apple's developer copies of winning postbacks at this server.
 
-import { SignJWT, importPKCS8, jwtVerify, importJWK } from "jose";
+import crypto from "node:crypto";
 
-async function mintClientAssertion() {
-  const teamId = process.env.APPLE_SEARCH_ADS_TEAM_ID;
-  const keyId = process.env.APPLE_SEARCH_ADS_KEY_ID;
-  const pem = process.env.APPLE_SEARCH_ADS_PRIVATE_KEY;
-  if (!teamId || !keyId || !pem) {
-    throw new Error("Apple Search Ads env vars must be set");
-  }
-  const key = await importPKCS8(pem, "ES256");
-  return await new SignJWT({})
-    .setProtectedHeader({ alg: "ES256", kid: keyId })
-    .setIssuer(teamId)
-    .setSubject(teamId)
-    .setAudience("https://appleid.apple.com")
-    .setIssuedAt()
-    .setExpirationTime("180d")
-    .sign(key);
+const b64url = (buf) => Buffer.from(buf).toString("base64url");
+
+function mintClientSecret() {
+  const clientId = process.env.APPLE_ADS_CLIENT_ID;   // {{PLACEHOLDER}}
+  const teamId = process.env.APPLE_ADS_TEAM_ID;       // {{PLACEHOLDER}}
+  const keyId = process.env.APPLE_ADS_KEY_ID;         // {{PLACEHOLDER}}
+  const pem = process.env.APPLE_ADS_PRIVATE_KEY;      // {{PLACEHOLDER}}
+  if (!clientId || !teamId || !keyId || !pem) throw new Error("APPLE_ADS_CLIENT_ID, APPLE_ADS_TEAM_ID, APPLE_ADS_KEY_ID and APPLE_ADS_PRIVATE_KEY must be set");
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "ES256", kid: keyId };
+  const payload = { iss: teamId, sub: clientId, aud: "https://appleid.apple.com", iat: now, exp: now + 3600 }; // Apple allows < 180 days
+  const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`;
+  const key = crypto.createPrivateKey(pem); // accepts "BEGIN EC PRIVATE KEY" (SEC1) and PKCS8
+  const sig = crypto.sign("sha256", Buffer.from(signingInput), { key, dsaEncoding: "ieee-p1363" });
+  return `${signingInput}.${b64url(sig)}`;
 }
 
-async function exchangeForAccessToken(clientAssertion) {
+export async function getApiAccessToken() {
   const r = await fetch("https://appleid.apple.com/auth/oauth2/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "client_credentials",
       scope: "searchadsorg",
-      client_id: process.env.APPLE_SEARCH_ADS_TEAM_ID,
-      client_secret: clientAssertion
+      client_id: process.env.APPLE_ADS_CLIENT_ID,
+      client_secret: mintClientSecret()
     }).toString()
   });
   const data = await r.json();
@@ -51,37 +56,52 @@ async function exchangeForAccessToken(clientAssertion) {
   return data.access_token;
 }
 
-export async function getApiAccessToken() {
-  const ca = await mintClientAssertion();
-  return await exchangeForAccessToken(ca);
+// Example read: POST /v1/campaigns/query with the ad-account context header.
+export async function queryCampaigns(accessToken) {
+  const r = await fetch("https://api.ads.apple.com/v1/campaigns/query", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "X-AP-Context": `adAccountId=${process.env.APPLE_ADS_AD_ACCOUNT_ID}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ pagination: { offset: 0, pageSize: 200 } })
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`Apple Ads query failed: ${JSON.stringify(data)}`);
+  return data.result || [];
 }
 
-/**
- * SKAdNetwork postback verifier (v4+ shape).
- * Apple posts a JSON document with attribution-signature; verify with Apple's public key.
- * Fetch the public key list once, cache, then verify each postback.
- */
-export async function verifyAndStoreSkanPostback(postbackJson) {
-  // Pull Apple's public key list (cache in production):
-  const keys = await fetch("https://api.skadnetwork.apple.com/.well-known/jwks.json").then(r => r.json());
-  // postbackJson.attribution-signature is a JWS over a canonicalized representation per Apple's spec.
-  // Adapt this to the postback version you receive (v3, v4, AdAttributionKit). See Apple docs.
-  // Example v4 verification:
-  const sig = postbackJson["attribution-signature"];
-  const version = postbackJson.version;
-  if (!sig || !version) throw new Error("Postback missing attribution-signature/version");
-  // Real verify routine: reconstruct the canonical input per Apple's spec, verify ECDSA-secp256r1.
-  // This is intentionally minimal — see https://developer.apple.com/documentation/storekit/skadnetwork/verifying-an-install-validation-postback
-  // Production should use Apple's reference algorithm.
-  return { verified: true, version, postback: postbackJson };
+// Apple's published AdAttributionKit signing keys (SPKI DER, base64), chosen by the JWS `kid`.
+const AAK_KEYS = {
+  "apple-cas-identifier/0": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWdp8GPcGqmhgzEFj9Z2nSpQVddayaPe4FMzqM9wib1+aHaaIzoHoLN9zW4K8y4SPykE3YVK3sVqW6Af0lfx3gg==",          // production
+  "apple-development-identifier/0": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELeEDzpJEP+/qRSE5hJVC1p1J0ssUnQGMzBBbvnACBok8OVGGLgxL0myrKiy6lvRtSlLRsWit87i+vftD8AEqeQ==",  // dev, end-to-end
+  "apple-development-identifier/1": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8YzdO7eM97s/IJ25kdW5CZ3A14USE5IJ5Ha/vhWaxI6UBI1ZxCEvjrKxVluVGe6qWwF1BDFq+QHqKfH5u+wxHQ=="   // dev settings
+};
+const PRODUCTION_ONLY = process.env.NODE_ENV === "production";
+
+/** Verify an AdAttributionKit postback. Returns { verified, payload } — count only verified, unique ones. */
+export function verifyAdAttributionKitPostback(body) {
+  const jws = typeof body === "string" ? body.trim() : body?.["jws-string"];
+  if (!jws || jws.split(".").length !== 3) return { verified: false, reason: "no compact JWS in body" };
+  const [h, p, s] = jws.split(".");
+  const header = JSON.parse(Buffer.from(h, "base64url").toString("utf8"));
+  if (header.alg !== "ES256") return { verified: false, reason: `unexpected alg ${header.alg}` };
+  if (PRODUCTION_ONLY && header.kid !== "apple-cas-identifier/0") return { verified: false, reason: "non-production key in production" };
+  const keyB64 = AAK_KEYS[header.kid];
+  if (!keyB64) return { verified: false, reason: `unknown kid ${header.kid}` };
+  const key = crypto.createPublicKey({ key: Buffer.from(keyB64, "base64"), format: "der", type: "spki" });
+  const ok = crypto.verify("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url"));
+  if (!ok) return { verified: false, reason: "signature check failed" };
+  return { verified: true, payload: JSON.parse(Buffer.from(p, "base64url").toString("utf8")) };
 }
 
-// Example handler: receive an SKAdNetwork postback, verify, normalize, forward.
-export async function handlePostback(req, res) {
-  try {
-    const result = await verifyAndStoreSkanPostback(req.body);
-    return res.status(200).json({ ok: true, result });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: String(e?.message || e) });
+// Example handler. Always answer 200 once received (a 500 makes the device retry for up to 9 days).
+export async function handlePostback(req, res, { seen, store }) {
+  const result = verifyAdAttributionKitPostback(req.body);
+  if (result.verified) {
+    const id = result.payload["postback-identifier"];
+    if (id && !(await seen(id))) await store(result.payload); // dedupe on postback-identifier; check did-win
   }
+  return res.status(200).json({ ok: true, verified: result.verified });
 }

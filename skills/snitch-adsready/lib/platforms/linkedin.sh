@@ -11,7 +11,7 @@
 ADSSEC_LI_API_BASE="${ADSSEC_LI_API_BASE:-https://api.linkedin.com/rest}"
 # Latest version as of 2026-09-01; LinkedIn supports each version for at least
 # 12 months. https://learn.microsoft.com/en-us/linkedin/marketing/versioning
-ADSSEC_LI_VERSION="${ADSSEC_LI_VERSION:-202608}"
+ADSSEC_LI_VERSION="${ADSSEC_LI_VERSION:-202611}"   # latest as of 2026-12-06; sunsets 2027-11-16
 
 _li_http_get() {
   local url="$1" auth="$2"

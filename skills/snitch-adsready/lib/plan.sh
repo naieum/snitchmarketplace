@@ -24,6 +24,7 @@ _plan_required_capabilities() {
     state-platform-reddit)    printf 'reddit-api' ;;
     state-platform-snapchat)  printf 'snapchat-api' ;;
     state-platform-apple)     printf 'apple-api' ;;
+    state-platform-openai)    printf 'openai-api' ;;
     analytics-ga4)     printf 'ga4-api' ;;
     fit-matrix)        printf '' ;;
     stack-docs)        printf '' ;;
@@ -75,7 +76,7 @@ capability_matrix_json() {
     state-platform-google state-platform-meta state-platform-microsoft
     state-platform-linkedin state-platform-tiktok state-platform-x
     state-platform-pinterest state-platform-reddit state-platform-snapchat
-    state-platform-apple analytics-ga4 fit-matrix stack-docs score
+    state-platform-apple state-platform-openai analytics-ga4 fit-matrix stack-docs score
     fix-pixel-install fix-consent-mode fix-capi-stub fix-ads-txt
     fix-robots fix-structured-data fix-security-headers fix-mobile-meta
     fix-verification-meta setup recommend prereqs

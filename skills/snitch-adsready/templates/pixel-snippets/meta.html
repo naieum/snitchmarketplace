@@ -10,8 +10,11 @@
   s.parentNode.insertBefore(t,s)}(window, document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
 
-  // Default to revoked; flip to 'grant' on consent acceptance.
+  // Default to revoked BEFORE init, on every page; call fbq('consent', 'grant') on acceptance.
+  // Meta does not read Google Consent Mode.
   fbq('consent', 'revoke');
+  // US state privacy laws (Limited Data Use), also before init — 0, 0 lets Meta geolocate:
+  // fbq('dataProcessingOptions', ['LDU'], 0, 0);
 
   fbq('init', '{{META_PIXEL_ID}}');
   fbq('track', 'PageView');

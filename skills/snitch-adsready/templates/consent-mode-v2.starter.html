@@ -2,20 +2,40 @@
   Consent Mode v2 starter — drop into <head>, BEFORE any pixel/tag library loads.
   https://developers.google.com/tag-platform/security/guides/consent
 
-  Defaults: deny everything. Your CMP must call gtag('consent', 'update', {...})
-  after the user makes a choice. Without that update call, conversions and
-  audiences will be limited (Google) or silently dropped (Meta/Microsoft/etc.).
+  The regional default below is the strict one: EEA + UK + Switzerland start
+  denied and the CMP must call gtag('consent', 'update', {...}) after the user
+  makes a choice. The global default applies everywhere else — set it to the
+  site's own privacy posture (US opt-out states may default to granted, but must
+  honor an opt-out and, in the signal states, GPC).
+
+  Google Consent Mode governs Google tags only. Meta, Microsoft UET, TikTok,
+  Pinterest and OpenAI each need their own consent call (block at the bottom);
+  Snap, Reddit, X and LinkedIn have none — load them only after consent.
 
   Replace this with your CMP's own snippet ONLY if the CMP advertises native
-  Consent Mode v2 integration AND you've verified it sets all four fields.
+  Consent Mode v2 integration AND you've verified it sets all four ad/analytics
+  signals.
 -->
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){ dataLayer.push(arguments); }
 
-  // Default: deny all storage and ad signals until the user opts in.
-  // Wait-for-update keeps tags pending up to 500ms, giving the CMP time
-  // to load and either grant or deny per the user's prior choice.
+  // Strict default where a consent banner is shown: EEA + UK + Switzerland.
+  // The most specific region wins, so this overrides the global default below.
+  // wait_for_update: if the CMP loads asynchronously, tags wait up to 500 ms for
+  // an update before firing with this default.
+  gtag('consent', 'default', {
+    'ad_storage':         'denied',
+    'ad_user_data':       'denied',
+    'ad_personalization': 'denied',
+    'analytics_storage':  'denied',
+    'wait_for_update':    500,
+    'region': ['AT','BE','BG','CY','CZ','DE','DK','EE','ES','FI','FR','GR','HR','HU','IE','IS','IT','LI','LT','LU','LV','MT','NL','NO','PL','PT','RO','SE','SI','SK','GB','CH'],
+  });
+
+  // Global default — everywhere else. Denied is the safe choice; switch the
+  // ad/analytics keys to 'granted' only if the site's privacy posture allows
+  // and the opt-out path (plus GPC in the signal states) is wired.
   gtag('consent', 'default', {
     'ad_storage':            'denied',
     'ad_user_data':          'denied',
@@ -26,23 +46,28 @@
     'wait_for_update':       500,
   });
 
-  // Region-specific override (optional).
-  // EEA / UK / Switzerland: keep defaults strict; CMP banner is required.
-  // Comment out these lines if you don't run a CMP in EU regions.
-  gtag('consent', 'default', {
-    'ad_storage':         'denied',
-    'ad_user_data':       'denied',
-    'ad_personalization': 'denied',
-    'analytics_storage':  'denied',
-    'region': ['AT','BE','BG','CY','CZ','DE','DK','EE','ES','FI','FR','GR','HR','HU','IE','IS','IT','LI','LT','LU','LV','MT','NL','NO','PL','PT','RO','SE','SI','SK','GB','CH'],
-  });
+  // TCF CMP feeding Google tags instead of a Consent Mode bridge:
+  // window['gtag_enable_tcf_support'] = true;
 
-  // Outside EEA/UK: you MAY default to granted if your privacy posture allows.
-  // Recommended: still default to denied and rely on the CMP for parity across regions.
-
-  // Hash-based redaction for unconsented ad_storage:
+  // Further redacts ads data while ad_storage is denied; no effect when granted.
   // gtag('set', 'ads_data_redaction', true);
 
-  // URL passthrough — preserves Google Click ID through redirects when ad_storage is denied.
+  // URL passthrough — carries click ids through page URLs when ad_storage is
+  // denied. Set it consistently across your Google tags and destination tags.
   gtag('set', 'url_passthrough', true);
+
+  // --- Non-Google pixels: set each one's default BEFORE its init/load call ---
+  // Microsoft UET (required for EEA/UK/CH):
+  //   window.uetq = window.uetq || [];
+  //   window.uetq.push('consent', 'default', { 'ad_storage': 'denied' });
+  // Meta (on every page, before fbq('init', ...)):
+  //   fbq('consent', 'revoke');
+  // TikTok (before ttq.load(...)):
+  //   ttq.holdConsent();
+  // Pinterest:
+  //   pintrk('setconsent', false);
+  // OpenAI / ChatGPT ads (defaults to true unless set; before oaiq('init', ...)):
+  //   oaiq('consent', false);
+  // On accept: gtag('consent','update',{...}), uetq.push('consent','update',{'ad_storage':'granted'}),
+  //   fbq('consent','grant'), ttq.grantConsent(), pintrk('setconsent', true), oaiq('consent', true).
 </script>

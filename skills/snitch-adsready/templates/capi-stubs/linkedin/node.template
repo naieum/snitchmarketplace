@@ -1,6 +1,6 @@
 // LinkedIn Conversions API — Node.js stub.
-// Sends server-side conversions tied to the LinkedIn Insight Tag (Member ID via _liadid cookie or LinkedIn first-party identifier).
-// Hashes email + phone with SHA-256.
+// Sends server-side conversions tied to the LinkedIn Insight Tag (first-party id from the li_fat_id click param / cookie).
+// Hashes email (trim + lowercase) and phone (E.164 digits, no "+") with SHA-256. Scopes: rw_conversions + r_ads.
 //
 // Env vars (NEVER commit):
 //   LINKEDIN_ADS_ACCESS_TOKEN
@@ -13,11 +13,18 @@ import crypto from "node:crypto";
 
 // LinkedIn rejects a call with a missing or sunset version header. Override with
 // LINKEDIN_VERSION; each monthly version is supported for at least 12 months.
+// 202611 = latest as of 2026-12-06, sunsets 2027-11-16; SHA256_PHONE needs >= 202611.
 // https://learn.microsoft.com/en-us/linkedin/marketing/versioning
-const LINKEDIN_VERSION = process.env.LINKEDIN_VERSION || "202608";
+const LINKEDIN_VERSION = process.env.LINKEDIN_VERSION || "202611";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+const hashEmail = (e) => sha256Hex(String(e).trim().toLowerCase());
+// E.164 → digits only (no "+"): "(650) 555-1212" in the US → "16505551212". Needs the country code.
+const hashPhone = (p) => {
+  const s = String(p).trim();
+  if (!s.startsWith("+")) return null; // without a country code, omit rather than guess
+  return sha256Hex(s.replace(/\D/g, ""));
+};
 
 export async function sendLinkedInConversion(event) {
   const accessToken = process.env.LINKEDIN_ADS_ACCESS_TOKEN;       // {{PLACEHOLDER}}
@@ -34,11 +41,13 @@ export async function sendLinkedInConversion(event) {
     eventId: event.eventId, // for deduplication with the Insight Tag
     user: {
       userIds: [
-        event.email ? { idType: "SHA256_EMAIL", idValue: sha256(event.email) } : null,
+        event.email ? { idType: "SHA256_EMAIL", idValue: hashEmail(event.email) } : null,
         event.firstPartyId ? { idType: "LINKEDIN_FIRST_PARTY_ADS_TRACKING_UUID", idValue: event.firstPartyId } : null,
-        event.phone ? { idType: "SHA256_PHONE", idValue: sha256(event.phone) } : null
+        event.phone && hashPhone(event.phone) && Number(LINKEDIN_VERSION) >= 202611
+          ? { idType: "SHA256_PHONE", idValue: hashPhone(event.phone) } : null
       ].filter(Boolean),
-      userInfo: event.firstName || event.lastName ? {
+      // userInfo needs BOTH names — LinkedIn rejects a lone first or last name.
+      userInfo: event.firstName && event.lastName ? {
         firstName: event.firstName,
         lastName: event.lastName,
         title: event.title,

@@ -51,6 +51,11 @@ People hire products to get a job done. Focus on the outcome the customer wants,
 **Application:** A drill buyer wants a hole. Frame around the job, surface the outcome, only then list features.
 **Relevant categories:** 81, 114 §3 (motivation)
 
+### Self-discrepancy (actual / ideal / ought self)
+Copy can connect a buyer's current situation with who they want to become (ideal self) or a responsibility they feel they should meet (ought self). These are different appeals, not three mandatory copy blocks. A perceived gap may motivate action, but its effect depends on the audience and context; inspecting copy cannot establish a conversion lift or a visitor's emotional state.
+**Application:** For an explicit identity or transformation promise, trace the current state, wanted outcome or sourced responsibility, and the explanation of how the product helps. Ground audience judgments in cited customer language or declared context; label inference and leave unsupported buyer-fit judgments unresolved. Clear functional copy need not use this appeal. Do not widen the gap through shame, invented obligations, or unsupported promises. Cat 114 §3 defines the Finding / Pass / Skip conditions.
+**Relevant categories:** 114 §3 (motivation)
+
 ### Circle of Competence
 Know what you do well. Venture outside only with proper learning or expert help.
 **Application:** Don't chase every channel. Double down where you have genuine expertise.
@@ -510,7 +515,7 @@ Example: "From abandoned-cart users not returning, to abandoned-cart users compl
 | Onboarding | Goal-Gradient, IKEA Effect, Commitment & Consistency |
 | Habit formation | Streaks (ethical), Loss Aversion, COM-B, Self-Determination |
 | Pricing display | Charm vs Rounded, Rule of 100, Decoy, Anchoring |
-| Hero copy | JTBD, Hyperbolic Discounting, Mimetic Desire, Loss Aversion |
+| Hero copy | JTBD, Self-discrepancy (when a transformation is promised), Hyperbolic Discounting, Mimetic Desire, Loss Aversion |
 | "Everyone" hero / no ICP focus | JTBD, ICP + anti-persona (Cat 81), Curse of Knowledge |
 | No risk reversal near CTA | Regret Aversion, Loss Aversion, Status-Quo Bias |
 | Hesitation to switch | JTBD Four Forces (Push/Pull/Habit/**Anxiety**), Switching Costs |

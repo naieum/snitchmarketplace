@@ -5,7 +5,7 @@ license: MIT with Commons Clause
 compatibility: Standalone skill — runs in any AI coding tool that loads Agent Skills (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, and 60+ more), on the user's own model, no server. Exports markdown, JSON, CSV, and (with python3) HTML. Optional Playwright MCP for crawl-mode screenshots.
 metadata:
   author: Snitch
-  version: 1.18.0
+  version: 1.20.0
   homepage: https://snitchplugin.com
 ---
 
@@ -205,6 +205,7 @@ Every file in `references/` is below with the condition that loads it. Read one 
 - a persuasion finding needs a mechanism → `references/mental-models.md`
 - an open buyer objection (60 / 81 / 114) → `references/objection-killer-checklist.md`
 - CWV cat in crawl mode, `CRUX_API_KEY` set → `references/field-cwv.md`
+- a check would Skip for missing keyword, backlink, SERP, AI-visibility or funnel data, or an OpenSEO / DataForSEO / PostHog connection is present → `references/optional-data-sources.md` (offer setup once per run; use only if connected or the user opts in; ask before any paid call)
 
 **Report**
 - always → `references/report-pipeline.md`, `references/report-template.md`, `references/finding-identity.md`

@@ -57,10 +57,19 @@ Weigh each opportunity by three questions: how much demand could it drive? does 
 credibility? does it improve citation odds? Start with quick wins — an existing ranking page plus
 a content update is low effort / high impact. Never ship the findings as an unweighted list.
 
-## The three-pillar measurement stack
+## The measurement stack: three pillars plus first-party reports
 
 AI visibility cannot be read from one instrument; each pillar is partial, and any single-pillar
 number needs its undercount caveat stated.
+
+0. **First-party AI reports, when the owner can share them** — the only vendor-observed numbers
+   available. Search Console's Generative AI performance report (rolled out to all properties
+   2026-08-31): clicks and impressions from AI Overviews, AI Mode and Discover AI features by
+   page, country and device. Bing Webmaster Tools' AI Performance report (public preview since
+   2026-02-10): total citations, cited pages and grounding queries across Copilot, Bing AI
+   summaries and partner integrations. Either is acceptable Cat 82 Layer 3 evidence in place of a
+   Skip. A missing Search Console AI report can mean too few impressions — or that the property
+   excluded itself from AI features (Cat 82 Layer 1); check before reading it as absence.
 
 1. **AI referral traffic** — a custom analytics channel matching AI referrer sources
    (`chat.openai.com|chatgpt.com`, `perplexity`, `gemini.google.com`, `copilot.microsoft.com`,
@@ -71,9 +80,9 @@ number needs its undercount caveat stated.
    web but not the Windows app; Grok passes nothing. Two reads once live: which pages get AI
    traffic (keep those fresh, accurate, with CTAs — stale recommended pages get dropped) and
    which key pages get zero AI referrals (route to content/crawl/topic investigation).
-2. **AI bot activity** — server-log / bot-analytics segmentation by the training-vs-retrieval
-   split in `references/ai-crawler-registry.md`. Pages repeatedly fetched by live-retrieval bots
-   are likely answer sources right now; priority pages never visited are Layer 1 findings.
+2. **AI bot activity** — server-log / bot-analytics segmentation by the crawler roles in
+   `references/ai-crawler-registry.md`. Pages repeatedly fetched by index bots and user-triggered
+   fetchers are likely answer sources right now; priority pages never visited are Layer 1 findings.
 3. **Self-reported attribution** — a "How did you hear about us?" question with AI-assistant
    options at signup/checkout. AI-driven discovery mostly converts via later direct or
    branded-organic visits that analytics attribute elsewhere, so this pillar catches what the
@@ -103,8 +112,9 @@ are the only defensible read (see Cat 82's volatility calibration).
 
 For a new engagement, sequence the opening moves:
 
-1. `robots.txt` AI-bot check (5 minutes; the most common blocker — including platform-injected
-   default blocks, per `references/ai-crawler-registry.md`).
+1. AI access check (minutes; the most common blocker): `robots.txt` by crawler role, edge/WAF
+   bot policies, and the Search Console Search generative AI control — including
+   platform-injected default blocks, per `references/ai-crawler-registry.md`.
 2. AI analytics channel + the attribution question live from day one (baselines can't be
    backfilled).
 3. Refresh the top 5-10 pages meaningfully (new stats, current facts — not date-only edits).

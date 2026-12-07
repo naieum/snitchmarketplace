@@ -1,20 +1,38 @@
 # Pinterest Conversions API — Python stub.
 # Hashes PII with SHA-256, posts to /v5/ad_accounts/<adv>/events.
+# Dedup with the pintrk tag on event_id + event_name; event_id is REQUIRED; offline events can't be deduped.
+# Event names are snake_case here (checkout = purchase, initiate_checkout, view_content, page_visit, ...).
+# Reference: https://developers.pinterest.com/docs/api/v5/events-create
 #
 # Env vars (NEVER commit):
-#   PINTEREST_ADS_ACCESS_TOKEN
-#   PINTEREST_ADS_ADVERTISER_ID
+#   PINTEREST_ADS_ACCESS_TOKEN    OAuth token with ads:write, or a conversion token generated in Ads Manager
+#   PINTEREST_ADS_ADVERTISER_ID   the ad account id
+#   PINTEREST_TEST                optional, "1" to post with ?test=true
 
 import hashlib
 import os
+import re
 import time
 from typing import Any
 
 import requests
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _hashed(v):
+    return [_sha256_hex(v)] if v else None  # never hash an empty string
+
+
+def _norm_email(e):
+    return e.strip().lower() if e else ""
+
+
+def _norm_phone(p):
+    """Digits only with country code; symbols and leading zeros removed."""
+    return re.sub(r"\D", "", p).lstrip("0") if p else ""
 
 
 def send_pinterest_conversion(
@@ -34,17 +52,21 @@ def send_pinterest_conversion(
     content_ids: list | None = None,
     contents: list | None = None,
     num_items: int | None = None,
+    opt_out: bool = False,
 ) -> dict[str, Any]:
     access_token = os.environ["PINTEREST_ADS_ACCESS_TOKEN"]    # {{PLACEHOLDER}}
     advertiser_id = os.environ["PINTEREST_ADS_ADVERTISER_ID"]  # {{PLACEHOLDER}}
 
+    if not event_id:
+        raise RuntimeError("event_id is required by the Pinterest Conversions API")
+
     user_data = {
-        "em": [sha256(email)] if email else None,
-        "ph": [sha256(phone)] if phone else None,
-        "external_id": [sha256(external_id)] if external_id else None,
+        "em": _hashed(_norm_email(email)),
+        "ph": _hashed(_norm_phone(phone)),
+        "external_id": _hashed(external_id.strip() if external_id else ""),
         "client_ip_address": ip,
         "client_user_agent": user_agent,
-        "click_id": epik,
+        "click_id": epik,  # _epik cookie / ?epik= param
     }
     body = {
         "data": [{
@@ -64,9 +86,13 @@ def send_pinterest_conversion(
             },
         }]
     }
+    if opt_out:
+        # Limited Data Processing opt-out (US state laws).
+        body["data"][0]["opt_out"] = True
+        body["data"][0]["custom_data"]["opt_out_type"] = "LDP"
 
     r = requests.post(
-        f"https://api.pinterest.com/v5/ad_accounts/{advertiser_id}/events",
+        f"https://api.pinterest.com/v5/ad_accounts/{advertiser_id}/events" + ("?test=true" if os.environ.get("PINTEREST_TEST") == "1" else ""),
         headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
         json=body,
         timeout=5,

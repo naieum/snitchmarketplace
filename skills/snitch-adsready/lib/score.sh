@@ -17,11 +17,11 @@ _score_pixel_coverage() {
   local pixels_json="$1"
   # Count detected platforms (true bool). Apple is iOS-specific, so don't penalize hard.
   local total found
-  total=10
-  found="$(jq '[.google,.meta,.microsoft,.linkedin,.tiktok,.x,.pinterest,.reddit,.snapchat,.apple] | map(select(.detected==true)) | length' <<<"$pixels_json" 2>/dev/null)"
+  total=11
+  found="$(jq '[.google,.meta,.microsoft,.linkedin,.tiktok,.x,.pinterest,.reddit,.snapchat,.apple,.openai] | map(select(.detected==true)) | length' <<<"$pixels_json" 2>/dev/null)"
   found="${found:-0}"
   # Score is found/total * 100, but: detecting at least 1 platform is fine (most sites
-  # don't run all 10). So we cap the "expected" at 3 — finding 3+ pixel platforms = 100.
+  # don't run all 11). So we cap the "expected" at 3 — finding 3+ pixel platforms = 100.
   local expected=3
   if (( found >= expected )); then
     printf '100'

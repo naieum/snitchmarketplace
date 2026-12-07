@@ -1,16 +1,25 @@
 // TikTok Events API S2S — Node.js stub.
 // Hashes PII with SHA-256, posts to /open_api/v1.3/event/track/.
-// Pair with the client-side ttq pixel's event_id to deduplicate.
+// Pair with the client-side ttq pixel's event_id to deduplicate (key: pixel + event + event_id;
+// first event kept, later copies within 48h dropped).
+// Reference: https://business-api.tiktok.com/portal/docs/report-app-web-offline-or-crm-events/v1.3
 //
 // Env vars (NEVER commit):
 //   TIKTOK_PIXEL_CODE
-//   TIKTOK_ACCESS_TOKEN
+//   TIKTOK_ACCESS_TOKEN      generate in Events Manager (Pixel → Settings → Events API)
 //   TIKTOK_TEST_EVENT_CODE   optional — set to TEST123 for the Test Events tab
+//   TIKTOK_LDU               optional, "1" to flag Limited Data Use (US state privacy laws; needs ip)
 
 import crypto from "node:crypto";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+// Email: trim + lowercase. Phone: E.164 ("+" + country code + number). Never hash an empty string.
+const normEmail = (e) => (e ? String(e).trim().toLowerCase() : "");
+const normPhone = (p) => {
+  const digits = p ? String(p).replace(/\D/g, "").replace(/^0+/, "") : "";
+  return digits ? `+${digits}` : ""; // expects the country code to be present in the input
+};
+const hashed = (v) => (v ? sha256Hex(v) : undefined);
 
 export async function sendTikTokEvent(event) {
   const pixelCode = process.env.TIKTOK_PIXEL_CODE;        // {{PLACEHOLDER}}
@@ -25,15 +34,15 @@ export async function sendTikTokEvent(event) {
     event_source: "web",
     event_source_id: pixelCode,
     data: [{
-      event: event.event,                                   // e.g. "CompletePayment"
+      event: event.event,                                   // e.g. "Purchase" (renamed from CompletePayment in 2025)
       event_time: Math.floor((event.eventTime || Date.now()) / 1000),
       event_id: event.eventId,                              // dedup with client-side ttq.track(..., {event_id})
       user: {
-        email: event.email ? sha256(event.email) : undefined,
-        phone: event.phone ? sha256(event.phone) : undefined,
-        external_id: event.externalId ? sha256(event.externalId) : undefined,
-        ttclid: event.ttclid,                               // _ttp / ttclid query param
-        ttp: event.ttp,
+        email: hashed(normEmail(event.email)),
+        phone: hashed(normPhone(event.phone)),
+        external_id: hashed(event.externalId ? String(event.externalId).trim() : ""),
+        ttclid: event.ttclid,                               // ?ttclid= landing-page click id
+        ttp: event.ttp,                                     // _ttp cookie
         ip: event.ip,
         user_agent: event.userAgent
       },
@@ -44,7 +53,8 @@ export async function sendTikTokEvent(event) {
         content_type: event.contentType,
         order_id: event.orderId
       },
-      page: { url: event.url, referrer: event.referrer }
+      page: { url: event.url, referrer: event.referrer },
+      ...(process.env.TIKTOK_LDU === "1" ? { limited_data_use: true } : {})
     }],
     ...(testCode ? { test_event_code: testCode } : {})
   };
@@ -64,7 +74,7 @@ export async function sendTikTokEvent(event) {
 export async function handleConversion(req, res) {
   try {
     const r = await sendTikTokEvent({
-      event: req.body.event || "CompletePayment",
+      event: req.body.event || "Purchase",
       eventId: req.body.event_id,
       email: req.body.email,
       phone: req.body.phone,

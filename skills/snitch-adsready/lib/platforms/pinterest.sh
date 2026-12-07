@@ -72,7 +72,7 @@ platform_state() {
       platform: "pinterest",
       account: { ad_account_id: $acct },
       campaigns: $campaigns,
-      conversion_goals: { tags: $tags, note: "Standard events: PageVisit, ViewCategory, Search, AddToCart, Checkout, Signup, Lead, etc." },
+      conversion_goals: { tags: $tags, note: "Standard events (tag): pagevisit, viewcategory, viewcontent, search, addtocart, initiatecheckout, checkout (= purchase), signup, lead, subscribe; CAPI uses snake_case." },
       audiences: $audiences,
       attribution: { default_window: "30d_click_1d_engagement_1d_view", note: "Configurable in Pinterest Ads Manager > Conversions." },
       hint: "for full state, run: state platform pinterest full"
@@ -89,7 +89,7 @@ platform_pixel_signals() {
     "noscript_pixel": "ct\\.pinterest\\.com/v3/?\\?tid=([0-9]+)"
   },
   "consent_partner": false,
-  "consent_method": "Gate core.js load behind consent. Pinterest supports Enhanced Match via SHA-256 email/phone hashing."
+  "consent_method": "pintrk('setconsent', true|false) — false stops events and deletes first-party cookies; or gate core.js behind the CMP. CAPI: opt_out + opt_out_type LDP. Enhanced Match via SHA-256 email/phone."
 }
 JSON
 }

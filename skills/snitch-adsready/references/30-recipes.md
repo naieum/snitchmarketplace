@@ -10,7 +10,7 @@ mandatory batch: `score` already fetches site and performance data, so avoid dup
 ```
 bash ads-ready.sh doctor          # env health — badges, not JSON
 bash ads-ready.sh detect          # cwd signals
-bash ads-ready.sh state site <url>          # all 10 platforms in one fetch
+bash ads-ready.sh state site <url>          # all 11 platforms in one fetch
 bash ads-ready.sh state crux <url> mobile   # CrUX field data
 bash ads-ready.sh score <url>     # heuristic composite
 ```
@@ -37,6 +37,40 @@ bash ads-ready.sh setup capi-stub <platform>
 bash ads-ready.sh setup security-headers
 bash ads-ready.sh setup structured-data       # only when a shopping / catalog feed exists
 ```
+
+## "Is my site ready for ChatGPT ads / AI shopping / Copilot?"
+
+```
+bash ads-ready.sh state site <url> robots        # OAI-AdsBot, OAI-SearchBot, AdsBot, Storebot, bingbot verdicts
+bash ads-ready.sh state site <url> pixels        # .pixels.openai (+ consent_false_call)
+bash ads-ready.sh state site <url> lead-capture  # the click-out conversion path
+bash ads-ready.sh state platform openai          # account, campaigns, data sources, event settings (OPENAI_ADS_API_KEY)
+curl -sS -o /dev/null -w '%{http_code}\n' https://<host>/.well-known/ucp   # only if AI checkout is enabled
+```
+
+1. Ask which AI surfaces the user is buying or feeding — `references/19-ai-surfaces.md` maps each
+   one to its crawler, feed and measurement path. Unused surfaces are Skip.
+2. Crawler access first: a blocked ad crawler disapproves ads regardless of tracking. Record the
+   firewall question as unknown unless the user shows the bot-management screen.
+3. Tracking: OpenAI Pixel + Conversions API (`references/platforms/openai.md`), with the consent
+   default set before `init` — the Pixel's own default is granted.
+4. Agent-placed orders: confirm they are recorded server-side and tagged with the agent identity.
+5. Organic questions (being cited, llms.txt, grounding opt-outs) → call the Skill tool with
+   "snitch-marketing".
+
+## "Is my site ready for the paid-search campaign I'm planning?"
+
+1. Collect the plan: keywords (or seed terms), landing URLs, daily budget, bid strategy, target
+   location. Missing pieces are questions, not guesses.
+2. Readiness per landing URL: `state site <url>` (tag, conversion event, AdsBot access) and
+   `state crux <url> mobile`; `state platform google` for the conversion action the campaign will
+   bid on (`primary_for_goal`).
+3. Keyword data only if DataForSEO or OpenSEO is connected or the user opts in — offer once, quote
+   the cost first (`references/20-optional-data-sources.md` §3–§5): CPC and a next-month forecast
+   at the planned bid, then budget vs the bid strategy's conversion floor using a **measured**
+   conversion rate (else a labeled scenario).
+4. Report per keyword group: landing-page readiness, conversion coverage, budget feasibility.
+   Never create or change the campaign.
 
 ## "Should I add platform X?"
 
@@ -140,7 +174,7 @@ Every row is checkable or it does not ship.
 | ⚪ SKIP | pixels | meta | Initial-HTML signature absent; runtime install unverified | `state site https://example.com` → `.pixels.meta.detected = false`, `.pixels.meta.ids = []` | Confirm platform need, consent state, container and runtime events |
 | ⚪ SKIP | consent | — | Static signature absent; consent behavior unverified | `.consent = {platform:"none", consent_mode_v2:false, has_data_layer:false}` | Inspect actual consent states and applicable requirements |
 | 🟡 WARN | core-web-vitals | — | LCP p75 3.2s on mobile (target 2.5s) | `state crux https://example.com mobile` → `.data.field_data.metrics.LARGEST_CONTENTFUL_PAINT_MS.percentile = 3200` | See `06-core-web-vitals.md` |
-| ⚪ SKIP | apple | apple | Apple Search Ads not evaluated — no iOS app | no App Store link in `.robots.body`/head, `APPLE_SEARCH_ADS_*` unset. Unblock: point the skill at the app's site or set the env | — |
+| ⚪ SKIP | apple | apple | Apple Ads not evaluated — no iOS app | no App Store link in `.robots.body`/head, `APPLE_ADS_*` unset. Unblock: point the skill at the app's site or set the env | — |
 | 🟢 PASS | security-headers | — | HSTS and CSP both served | `.security_headers.strict_transport_security = "max-age=63072000; includeSubDomains"`, `.content_security_policy` non-null | — |
 ```
 

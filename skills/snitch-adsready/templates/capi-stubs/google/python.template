@@ -1,58 +1,165 @@
-# Google Ads Enhanced Conversions / GA4 Measurement Protocol — Python stub.
-# Hashes PII with SHA-256, sends server-side event to GA4 Measurement Protocol.
-# For Google Ads Enhanced Conversions, swap to googleads /uploadConversionAdjustments via google-ads PyPI client.
+# Google server-side conversions — Python stub. Two senders:
+#   1. send_ga4_event             → GA4 Measurement Protocol (server events into GA4; not a Google Ads upload).
+#   2. upload_offline_conversion  → Data Manager API events:ingest — required for NEW offline-conversion and
+#      enhanced-conversions-for-leads integrations since 2026-06-15 (UploadClickConversions now fails with
+#      CUSTOMER_NOT_ALLOWLISTED_FOR_THIS_FEATURE).
+# Reference: https://developers.google.com/google-ads/api/docs/conversions/upload-offline
+#            https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest
 #
 # Env vars (NEVER commit):
-#   GA4_MEASUREMENT_ID
-#   GA4_API_SECRET
+#   GA4_MEASUREMENT_ID, GA4_API_SECRET
+#   GOOGLE_ADS_CUSTOMER_ID            10 digits (the account that owns the conversion action)
+#   GOOGLE_ADS_CONVERSION_ACTION_ID   productDestinationId
+#   GOOGLE_ADS_LOGIN_CUSTOMER_ID      optional manager account id
+#   GOOGLE_OAUTH_ACCESS_TOKEN         scope https://www.googleapis.com/auth/datamanager (no developer token)
 #
 # Adapt to Flask / FastAPI / Django.
 
 import os
+import re
 import hashlib
+from datetime import datetime, timezone
+
 import requests
 
-GA4_ENDPOINT = "https://www.google-analytics.com/mp/collect"
+GA4_ENDPOINT = "https://www.google-analytics.com/mp/collect"  # EU residency: https://region1.google-analytics.com/mp/collect
+DATA_MANAGER_ENDPOINT = "https://datamanager.googleapis.com/v1/events:ingest"
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
 
-def send_ga4_event(client_id: str, event_name: str, params: dict, email: str | None = None, phone: str | None = None) -> dict:
+def _normalize_email(email):
+    if not email:
+        return None
+    e = email.strip().lower()
+    if "@" not in e:
+        return None
+    local, domain = e.split("@", 1)
+    if domain in ("gmail.com", "googlemail.com"):
+        local = local.replace(".", "")
+    return f"{local}@{domain}"
+
+
+def _normalize_phone(phone):
+    """E.164 ('+' then digits). Without a country code, omit rather than guess."""
+    if not phone:
+        return None
+    p = re.sub(r"[^\d+]", "", phone)
+    return p if p.startswith("+") else None
+
+
+def _hash_or_none(v):
+    return _sha256_hex(v) if v else None
+
+
+def send_ga4_event(client_id: str, event_name: str, params: dict, email=None, phone=None) -> dict:
     measurement_id = os.environ.get("GA4_MEASUREMENT_ID")  # {{PLACEHOLDER}}
     api_secret = os.environ.get("GA4_API_SECRET")          # {{PLACEHOLDER}}
     if not (measurement_id and api_secret):
         raise RuntimeError("GA4_MEASUREMENT_ID and GA4_API_SECRET must be set")
+    if not client_id:
+        raise RuntimeError("client_id (the _ga cookie) is required — never send a constant placeholder")
+    params = dict(params or {})
+    if "transaction_id" in params and not params["transaction_id"]:
+        params.pop("transaction_id")  # empty ids dedupe together in GA4
 
-    body = {"client_id": client_id, "events": [{"name": event_name, "params": params or {}}]}
-    if email or phone:
-        body["user_data"] = {
-            "sha256_email_address": sha256(email or ""),
-            "sha256_phone_number": sha256(phone or ""),
-        }
+    body = {"client_id": client_id, "events": [{"name": event_name, "params": params}]}
+    user_data = {}
+    em = _hash_or_none(_normalize_email(email))
+    ph = _hash_or_none(_normalize_phone(phone))
+    if em:
+        user_data["sha256_email_address"] = [em]
+    if ph:
+        user_data["sha256_phone_number"] = [ph]
+    if user_data:
+        body["user_data"] = user_data  # needs "user-provided data collection" on in GA4
 
-    resp = requests.post(
-        f"{GA4_ENDPOINT}?measurement_id={measurement_id}&api_secret={api_secret}",
-        json=body,
-        timeout=5,
-    )
+    resp = requests.post(GA4_ENDPOINT, params={"measurement_id": measurement_id, "api_secret": api_secret}, json=body, timeout=5)
     if resp.status_code != 204:
         raise RuntimeError(f"GA4 MP failed {resp.status_code}: {resp.text}")
     return {"ok": True}
 
 
+def _consent_value(v):
+    return "CONSENT_GRANTED" if v is True else "CONSENT_DENIED" if v is False else None
+
+
+def upload_offline_conversion(transaction_id: str, event_time: datetime | None = None, gclid=None, gbraid=None, wbraid=None,
+                              email=None, phone=None, value=None, currency=None,
+                              ad_user_data=None, ad_personalization=None, validate_only=False) -> dict:
+    token = os.environ.get("GOOGLE_OAUTH_ACCESS_TOKEN")                     # {{PLACEHOLDER}}
+    customer_id = os.environ.get("GOOGLE_ADS_CUSTOMER_ID")                  # {{PLACEHOLDER}}
+    conversion_action_id = os.environ.get("GOOGLE_ADS_CONVERSION_ACTION_ID")  # {{PLACEHOLDER}}
+    login_customer_id = os.environ.get("GOOGLE_ADS_LOGIN_CUSTOMER_ID")
+    if not (token and customer_id and conversion_action_id):
+        raise RuntimeError("GOOGLE_OAUTH_ACCESS_TOKEN, GOOGLE_ADS_CUSTOMER_ID and GOOGLE_ADS_CONVERSION_ACTION_ID must be set")
+    if not transaction_id:
+        raise RuntimeError("transaction_id is required (re-sending it adjusts the conversion)")
+
+    user_identifiers = []
+    em = _hash_or_none(_normalize_email(email))
+    ph = _hash_or_none(_normalize_phone(phone))
+    if em:
+        user_identifiers.append({"emailAddress": em})
+    if ph:
+        user_identifiers.append({"phoneNumber": ph})
+    ad_identifiers = {k: v for k, v in {"gclid": gclid, "gbraid": gbraid, "wbraid": wbraid}.items() if v}
+    if not user_identifiers and not ad_identifiers:
+        raise RuntimeError("need a click id or hashed user data to match")
+
+    destination = {
+        "operatingAccount": {"accountType": "GOOGLE_ADS", "accountId": customer_id.replace("-", "")},
+        "productDestinationId": conversion_action_id,
+    }
+    if login_customer_id:
+        destination["loginAccount"] = {"accountType": "GOOGLE_ADS", "accountId": login_customer_id.replace("-", "")}
+
+    event = {
+        "transactionId": transaction_id,
+        "eventTimestamp": (event_time or datetime.now(timezone.utc)).isoformat(),
+        "eventSource": "WEB",
+    }
+    if ad_identifiers:
+        event["adIdentifiers"] = ad_identifiers
+    if user_identifiers:
+        event["userData"] = {"userIdentifiers": user_identifiers}
+    if value is not None:
+        event["conversionValue"] = float(value)
+        event["currency"] = currency
+
+    consent = {k: v for k, v in {"adUserData": _consent_value(ad_user_data), "adPersonalization": _consent_value(ad_personalization)}.items() if v}
+    body = {"destinations": [destination], "encoding": "HEX", "validateOnly": validate_only, "events": [event]}
+    if consent:
+        body["consent"] = consent  # Google: "highly recommended" — without it conversions may not be attributable
+
+    resp = requests.post(DATA_MANAGER_ENDPOINT, headers={"Authorization": f"Bearer {token}"}, json=body, timeout=10)
+    if not resp.ok:
+        raise RuntimeError(f"Data Manager ingest failed {resp.status_code}: {resp.text}")
+    data = resp.json() if resp.content else {}
+    return {"ok": True, "requestId": data.get("requestId"), "fieldWarnings": data.get("fieldWarnings", [])}
+
+
 # Flask/FastAPI-shaped handler — adapt the framework decorator.
+# Send the GA4 event at order time; send the offline upload when the CRM confirms the outcome.
 def handle_conversion(payload: dict) -> dict:
-    client_id = payload.get("client_id") or "anonymous"
-    return send_ga4_event(
-        client_id=client_id,
-        event_name="purchase",
-        params={
-            "value": payload.get("value"),
-            "currency": payload.get("currency"),
-            "transaction_id": payload.get("transaction_id"),
-        },
-        email=payload.get("email"),
-        phone=payload.get("phone"),
-    )
+    results = {}
+    if payload.get("client_id"):
+        results["ga4"] = send_ga4_event(
+            client_id=payload["client_id"],
+            event_name="purchase",
+            params={"value": payload.get("value"), "currency": payload.get("currency"), "transaction_id": payload.get("transaction_id")},
+            email=payload.get("email"),
+            phone=payload.get("phone"),
+        )
+    if any(payload.get(k) for k in ("gclid", "gbraid", "wbraid", "email", "phone")):
+        consent = payload.get("consent") or {}
+        results["ads"] = upload_offline_conversion(
+            transaction_id=payload.get("transaction_id"),
+            gclid=payload.get("gclid"), gbraid=payload.get("gbraid"), wbraid=payload.get("wbraid"),
+            email=payload.get("email"), phone=payload.get("phone"),
+            value=payload.get("value"), currency=payload.get("currency"),
+            ad_user_data=consent.get("ad_user_data"), ad_personalization=consent.get("ad_personalization"),
+        )
+    return {"ok": True, **results}

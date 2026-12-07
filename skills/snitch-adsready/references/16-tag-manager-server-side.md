@@ -1,6 +1,6 @@
 # 16 — Server-side tag manager
 
-Read when recommending sGTM, audit-trailing why client-side tag count is high, or budgeting first-party domain hosting.
+Read when recommending sGTM or Google tag gateway, audit-trailing why client-side tag count is high, or budgeting first-party serving.
 
 ## The four measurement layers
 
@@ -38,36 +38,58 @@ and no hashed email, quoted at `file:line`, on a site that has accounts.
 GTM ships in two modes:
 
 1. **Web container (client-side)** — JS in the browser executes tags. Default.
-2. **Server-side container** — your server hosts a GTM proxy that receives events from the browser, processes them, and forwards to ad platforms. Browser only loads a small first-party tag.
+2. **Server-side container** — your server hosts a GTM proxy that receives events from the browser, processes them, and forwards to ad platforms. It does not replace the web container: the browser still loads a Google tag, which sends its hits to your server instead of Google's.
+
+Since 2026-11-17 every Google tag is itself a Tag Manager container (`platforms/google.md`).
 
 ## Wins from sGTM
 
 | Benefit | Why |
 |---|---|
-| First-party domain | Pixels load from `sgtm.example.com` — better persistence under Safari ITP, Firefox ETP |
-| Smaller client JS | A 5kB sGTM client replaces a 50-200kB GTM container |
+| Server-set first-party cookies | served **same-origin** (`example.com/metrics`), cookies are set by your own server — Google calls same-origin serving the best practice |
+| Fewer browser tags | vendor tags move server-side, so fewer third-party scripts run in the page |
 | Better CAPI bridging | Server transforms client events into server-side conversions cleanly |
 | Privacy control | Drop / hash / scrub PII before forwarding |
-| Reduced ad-blocker impact | First-party domain isn't on most blocklists |
+| Reduced ad-blocker impact | a first-party path isn't on most blocklists |
 
 ## Cost
 
 - DevOps overhead — a long-running service.
-- Hosting bill ($40-300/mo typical).
+- Hosting bill: Google sizes the recommended Cloud Run setup at about $45 per server per month and recommends at least 2 servers; managed hosts price by request volume (`recommend gtm-server`).
 - Some buy-side tags don't have a server-side variant; client-side container still needed for those.
 
 ## When sGTM is worth it
 
-- Spend > $10k/mo on Google Ads + Meta combined.
-- Substantial mobile Safari traffic (ITP cuts client-side measurement 20-40%).
-- Ad-blocker rate above 15%.
-- Privacy / GDPR scrutiny pushed by legal.
+There is no official spend threshold; these are judgment calls, so state them as such in a report.
+
+- Several ad platforms whose browser events you want to relay and scrub in one place.
+- A large share of Safari / iOS traffic, where script-set cookies are capped (`02-pixel-foundations.md`).
+- Measured ad-blocker loss on your own analytics.
+- Privacy / GDPR scrutiny that wants PII scrubbed before it leaves your infrastructure.
 
 ## When it isn't
 
-- Spend below ~$3k/mo combined — incremental measurement gain doesn't pay for the host.
-- Single-platform setup (just GA4) — direct gtag works.
+- Low spend, where the hosting bill outweighs the measurement gain.
+- Google-only setup — Google tag gateway (below) gets first-party serving without running a server.
 - No engineering resources.
+
+## Google tag gateway for advertisers (formerly "first-party mode")
+
+Serves the Google tag and its measurement hits from a path on your own domain (the "measurement
+path", e.g. `example.com/metrics`) through your existing CDN, load balancer or web server — no
+tagging server to run. It needs an existing Google tag and changes no tag code on the page. It
+can be combined with sGTM.
+
+| Route | Notes |
+|---|---|
+| Cloudflare | one-click from Google Tag Manager / Google tag settings; free — gateway requests don't count toward other Cloudflare billing |
+| Akamai, Fastly, Google Cloud Load Balancer, Amazon CloudFront | documented Google setup guides per CDN |
+| Any web server / other CDN | manual reverse-proxy setup per Google's guide |
+
+Verify: Tag Assistant → Summary → Output → Hits Sent shows requests to your measurement path,
+not to Google domains. Audit implication: for a Google-only stack, recommend the gateway before
+an sGTM build; a gateway is invisible to the `sgtm.*` heuristic below, so check for the
+measurement path in tag `src` URLs before reporting "no first-party serving".
 
 ## Hosting options
 
@@ -77,9 +99,13 @@ catalog as JSON.
 
 ## First-party domain setup
 
-Point a subdomain (`sgtm.example.com`) at the host. CNAME or proxy through Cloudflare. The GTM web container ships events to `https://sgtm.example.com/g/collect` instead of `https://www.google-analytics.com/g/collect`.
+Prefer **same-origin serving**: route a path on the main domain (`example.com/metrics`) to the
+tagging server through your CDN or load balancer, so the web container ships events to
+`https://example.com/metrics/g/collect` instead of `https://www.google-analytics.com/g/collect`.
 
-Browsers see this as a first-party request — Safari ITP doesn't cap cookie lifetime to 7 days; ad blockers don't filter the domain.
+A subdomain (`sgtm.example.com`) pointed at the host by CNAME, or one that resolves to a
+third-party IP, is weaker: Safari's ITP detects CNAME and third-party-IP cloaking and caps the
+cookies those responses set at 7 days. Ad blockers also match common tagging subdomains.
 
 ## What sGTM doesn't fix
 
@@ -89,7 +115,7 @@ Browsers see this as a first-party request — Safari ITP doesn't cap cookie lif
 
 ## Audit signal
 
-`state site <url> pixels` reports if sGTM is in use (detected via first-party `sgtm.*` subdomain in pixel script srcs). Absent + high ad spend → 🟡 WARN with `recommend gtm-server`.
+`state site <url> pixels` reports if sGTM is in use (detected via first-party `sgtm.*` subdomain in pixel script srcs). Same-origin sGTM and Google tag gateway load from a path on the site's own host, which this heuristic does not see — look for `/gtag/js?id=` or `/gtm.js?id=` served from the site's own origin before calling it absent. Absent + material ad spend → 🟡 WARN with `recommend gtm-server` (or the gateway for Google-only stacks).
 
 In source mode, the server-side layer looks like a relay endpoint (`/api/track`, an edge worker
 forwarding to `/g/collect`, a queue consumer posting to a platform CAPI). Quote it or quote its
@@ -105,3 +131,8 @@ cookieless with no ad pixels. Skip with that reason.
 - `references/recommendations/gtm-server.md` — vendor comparison + setup commands.
 - `references/setup/pixel-install.md` — basic pixel install.
 - Google sGTM: https://developers.google.com/tag-platform/tag-manager/server-side
+- Same-origin serving: https://developers.google.com/tag-platform/tag-manager/server-side/custom-domain
+- Cloud Run setup and cost: https://developers.google.com/tag-platform/tag-manager/server-side/cloud-run-setup-guide
+- Google tag gateway: https://developers.google.com/tag-platform/tag-manager/gateway
+- Google tag gateway on Cloudflare: https://developers.cloudflare.com/google-tag-gateway/
+- Safari CNAME / third-party-IP cloaking defense: https://webkit.org/tracking-prevention/

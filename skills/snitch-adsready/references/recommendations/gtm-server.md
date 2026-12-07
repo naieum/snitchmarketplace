@@ -4,77 +4,72 @@ Catalog the agent surfaces via `recommend gtm-server`. Companion to `16-tag-mana
 
 ## When to recommend sGTM
 
-- Combined Google Ads + Meta spend > $10k/mo.
-- Substantial mobile Safari traffic (ITP cuts client-side measurement 20-40%).
-- Existing client-side GTM with 30+ tags.
+There is no official spend threshold — say so when recommending one.
+
+- Several ad platforms whose browser events should be relayed and scrubbed in one place.
+- A large share of Safari / iOS traffic, where script-set cookies are capped.
+- An existing client-side container carrying many vendor tags.
 - DevOps available to operate the host.
 
-If none, sGTM is over-engineering. Stick with client-side GTM or direct gtag.
+Google-only stack? Recommend Google tag gateway first: first-party serving with no server to run.
+If none of the above applies, sGTM is over-engineering — stick with the client-side container.
 
 ## Hosting options
 
-### Google Cloud App Engine
+### Google Cloud Run (Google-recommended)
 
-- **Pricing**: ~$40-120/mo for small to mid traffic (F1 → F4 instance class).
-- **URL**: https://developers.google.com/tag-platform/tag-manager/server-side/manual-setup-guide
-- **Pros**: Canonical Google-recommended path. First-party domain via custom subdomain (sgtm.example.com). Same auth as GCP usage.
-- **Cons**: GCP billing setup required. Cold starts on F1 — bump instance class for production.
-- **Best for**: Teams already on GCP. Heavy Google Ads + GA4.
-- **Install**: Run Google's deployment script in Cloud Shell.
+- **Pricing**: Google estimates about $45 per server per month (1 vCPU, 0.5 GB, CPU always allocated) and recommends at least 2 servers. Autoscaling 2–10 servers handles roughly 35–350 requests/sec.
+- **URL**: https://developers.google.com/tag-platform/tag-manager/server-side/cloud-run-setup-guide
+- **Pros**: Google's recommended deployment option (it replaced App Engine). Tag Manager can provision it automatically. Same-origin serving gives server-set first-party cookies.
+- **Cons**: GCP billing setup required. Always-allocated CPU bills whether or not traffic arrives.
+- **Best for**: Teams already on GCP; multi-platform relays.
+- **Install**: Tag Manager → Admin → Container settings → automatically provision a tagging server, or deploy Google's image to Cloud Run by hand. Then map a same-origin path (`example.com/metrics`) through your CDN or load balancer.
 
-### Cloudflare Workers
+### Google tag gateway for advertisers (not an sGTM host)
 
-- **Pricing**: Free tier ~100k requests/day; Workers Paid $5/mo for 10M requests.
-- **URL**: https://github.com/gtm-server/cloudflare-worker (community)
-- **Pros**: Edge-local; lowest tracking latency. Cheap at scale. Same domain as the site.
-- **Cons**: Community-maintained. Some GTM tag templates haven't been ported to Workers runtime.
-- **Best for**: Cloudflare-native stacks. High-volume sites.
-- **Install**: Deploy a community sgtm-on-Workers template via wrangler.
+- **Pricing**: Free on Cloudflare (gateway requests don't count toward other Cloudflare billing); other CDNs bill their normal rates.
+- **URL**: https://developers.google.com/tag-platform/tag-manager/gateway
+- **Pros**: First-party serving of the Google tag with no server to run; no tag-code change; combines with sGTM later.
+- **Cons**: Google tag only — doesn't relay other vendors. No server-side transforms or PII scrubbing.
+- **Best for**: Google-only stacks on a supported CDN (Cloudflare, Akamai, Fastly, Google Cloud Load Balancer, Amazon CloudFront) or any web server via the manual guide.
+- **Install**: Google tag / Tag Manager settings → Google tag gateway → choose the CDN integration and a measurement path; confirm hits go to the path in Tag Assistant.
 
 ### Stape.io
 
-- **Pricing**: Free starter; paid ~$20-300/mo by traffic + features.
+- **Pricing**: Free up to 10K requests/mo; Pro $20/mo (up to 500K requests); Enterprise $200/mo (up to 20M); annual billing about 20% less. Check current pricing at https://stape.io/price.
 - **URL**: https://stape.io/
-- **Pros**: Zero-DevOps in minutes. Geographically distributed (US + EU + AU). Pre-built Power-Ups for Meta CAPI, TikTok Events.
-- **Cons**: Vendor lock-in. Cost grows fast at high volumes.
+- **Pros**: Zero-DevOps in minutes. Multi-region hosting. Pre-built templates for Meta CAPI, TikTok Events.
+- **Cons**: Vendor lock-in. Cost grows with request volume.
 - **Best for**: Small/mid teams without DevOps. Fast-validation projects.
-- **Install**: Sign up; paste GTM container ID; Stape provisions endpoint and DNS.
+- **Install**: Sign up; paste the GTM server container config; Stape provisions the endpoint and custom domain.
 
-### Vercel (custom function)
+### Any container host (manual setup)
 
-- **Pricing**: Pro tier required (~$20/mo) + function compute.
-- **URL**: https://vercel.com/templates
-- **Pros**: Same vendor as marketing site for many teams. Edge functions reduce latency.
-- **Cons**: Not a first-class sGTM target; you maintain the bridge. Function timeouts can clip slow tag fires.
-- **Best for**: Vercel-native stacks where ops simplification > raw compatibility.
-
-### AWS App Runner
-
-- **Pricing**: ~$25-150/mo (1 vCPU / 2GB).
-- **URL**: https://aws.amazon.com/apprunner/
-- **Pros**: Container-native. Auto-scaling with predictable bill.
-- **Cons**: More setup than App Engine; no Google-published deployment script.
-- **Best for**: AWS-native stacks.
-- **Install**: Push sgtm container image to ECR; create App Runner service.
+- **Pricing**: Your host's container pricing.
+- **URL**: https://developers.google.com/tag-platform/tag-manager/server-side/manual-setup-guide
+- **Pros**: Runs where the rest of your stack runs; full control of networking and logs.
+- **Cons**: You operate scaling, upgrades and the preview server.
+- **Best for**: AWS- or Kubernetes-native teams. AWS App Runner closed to new customers on 2026-04-30; AWS points new container deployments to Amazon ECS Express Mode.
+- **Install**: Run Google's tagging-server and preview-server images on your container platform.
 
 ## Decision matrix
 
 | Need | Pick |
 |---|---|
+| Google-only stack, no server to run | Google tag gateway |
 | Easiest to operate, no DevOps | Stape.io |
-| Lowest cost at high volume | Cloudflare Workers |
-| Google-supported reference path | App Engine |
-| Already on AWS | App Runner |
-| Already on Vercel + small site | Vercel function |
-| Edge-local for global ad spend | Cloudflare Workers |
+| Google-supported reference path | Cloud Run |
+| Already on AWS / Kubernetes | manual setup on your container platform |
 
 ## What sGTM doesn't fix
 
 - Doesn't replace per-platform CAPI. Meta CAPI, TikTok Events API still need their own templates.
 - Doesn't fix consent. Consent Mode v2 still applies.
 - Doesn't make pixels invisible to anti-fingerprint browsers.
+- A tagging subdomain behind a CNAME or third-party IP still gets Safari's 7-day cookie cap — serve same-origin.
 
 ## See also
 
-- `16-tag-manager-server-side.md` — sGTM mechanics.
+- `16-tag-manager-server-side.md` — sGTM and gateway mechanics.
 - Google sGTM: https://developers.google.com/tag-platform/tag-manager/server-side
+- Same-origin serving: https://developers.google.com/tag-platform/tag-manager/server-side/custom-domain

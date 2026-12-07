@@ -23,9 +23,9 @@ _apply_headers_csp_sources() {
   cat <<'EOF'
 # Google
 script-src: https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.google.com https://www.googleadservices.com
-img-src:    https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://googleads.g.doubleclick.net https://stats.g.doubleclick.net
+img-src:    https://*.google-analytics.com https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://*.google.com https://*.g.doubleclick.net https://pagead2.googlesyndication.com
 frame-src:  https://td.doubleclick.net https://www.googletagmanager.com
-connect-src: https://www.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://region1.google-analytics.com
+connect-src: https://*.google-analytics.com https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://*.google.com https://*.g.doubleclick.net https://ad.doubleclick.net https://pagead2.googlesyndication.com
 
 # Meta
 script-src: https://connect.facebook.net
@@ -39,8 +39,8 @@ connect-src: https://bat.bing.com
 
 # LinkedIn
 script-src: https://snap.licdn.com
-img-src:    https://px.ads.linkedin.com https://*.linkedin.com
-connect-src: https://px.ads.linkedin.com
+img-src:    https://px.ads.linkedin.com https://*.linkedin.com https://p.adsymptotic.com https://*.oribi.io https://sjs.bizographics.com
+connect-src: https://px.ads.linkedin.com https://*.linkedin.com https://p.adsymptotic.com https://*.oribi.io https://sjs.bizographics.com
 
 # TikTok
 script-src: https://analytics.tiktok.com
@@ -66,6 +66,11 @@ connect-src: https://alb.reddit.com
 script-src: https://sc-static.net
 img-src:    https://tr.snapchat.com
 connect-src: https://tr.snapchat.com
+
+# OpenAI (ChatGPT ads Measurement Pixel)
+script-src: https://bzrcdn.openai.com
+img-src:    https://bzr.openai.com
+connect-src: https://bzr.openai.com https://bzrcdn.openai.com
 EOF
 }
 
@@ -214,5 +219,5 @@ apply_headers() {
   if [[ "$uses_nonce" == 1 ]]; then
     log_warn "security-headers" "nonce" "The CSP allows scripts by nonce, not 'unsafe-inline'. Replace {{NONCE}} with a per-request value from your edge layer (Next middleware, a Worker, a Pages Function) and stamp the same value on every inline script tag. Without that the inline pixel snippets will be blocked."
   fi
-  log_warn "security-headers" "apply" "Proposed CSP + security headers for ${fmt} format. Merge with the existing config; never overwrite a stricter policy with this one."
+  log_warn "security-headers" "apply" "Proposed CSP + security headers for ${fmt} format. Merge with the existing config; never overwrite a stricter policy with this one. Add https://www.google.<TLD> to img-src and connect-src for every regional Google domain your markets use — CSP can't wildcard the TLD."
 }

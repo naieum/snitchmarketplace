@@ -1,58 +1,137 @@
-// Google Ads Enhanced Conversions / GA4 Measurement Protocol — Node.js stub.
-// Receives an order/lead webhook, hashes PII (email + phone) with SHA-256, sends to GA4 Measurement Protocol.
-// For Google Ads Enhanced Conversions, swap to /uploadConversionAdjustments with a v2 token.
+// Google server-side conversions — Node.js stub. Two senders:
+//   1. sendGa4Event      → GA4 Measurement Protocol (server events into GA4; not a Google Ads upload).
+//   2. uploadOfflineConversion → Data Manager API events:ingest — the path Google requires for NEW
+//      offline-conversion and enhanced-conversions-for-leads integrations since 2026-06-15
+//      (UploadClickConversions now fails with CUSTOMER_NOT_ALLOWLISTED_FOR_THIS_FEATURE).
+// Reference: https://developers.google.com/google-ads/api/docs/conversions/upload-offline
+//            https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest
+//            https://developers.google.com/analytics/devguides/collection/protocol/ga4
 //
 // Env vars (NEVER commit; set at deploy):
-//   GA4_MEASUREMENT_ID     e.g. G-XXXXXXX
-//   GA4_API_SECRET         from GA4 Admin → Data Streams → Measurement Protocol API secrets
-//   GOOGLE_ADS_CONVERSION_ID   AW-XXXXXXX (for Enhanced Conversions; via gtag client-side dedup with gclid)
+//   GA4_MEASUREMENT_ID          e.g. G-XXXXXXX
+//   GA4_API_SECRET              GA4 Admin → Data Streams → Measurement Protocol API secrets
+//   GOOGLE_ADS_CUSTOMER_ID      10 digits, no dashes (the account that owns the conversion action)
+//   GOOGLE_ADS_CONVERSION_ACTION_ID   the conversion action id (productDestinationId)
+//   GOOGLE_ADS_LOGIN_CUSTOMER_ID      optional — manager account id when calling through an MCC
+//   GOOGLE_OAUTH_ACCESS_TOKEN   minted from a refresh token with scope
+//                               https://www.googleapis.com/auth/datamanager (no developer token —
+//                               sunset 2026-09-09)
 //
 // Adapt the route export to your framework (Express / Fastify / Hono / Next API).
 
 import crypto from "node:crypto";
 
-const GA4_ENDPOINT = "https://www.google-analytics.com/mp/collect";
+const GA4_ENDPOINT = "https://www.google-analytics.com/mp/collect"; // EU residency: https://region1.google-analytics.com/mp/collect
+const DATA_MANAGER_ENDPOINT = "https://datamanager.googleapis.com/v1/events:ingest";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
 
-/** Send a server-side GA4 event. */
-export async function sendGa4Event({ clientId, eventName, params, userData }) {
+// Google normalization: lowercase + trim; drop dots before @ for gmail.com / googlemail.com.
+function normalizeEmail(email) {
+  if (!email) return null;
+  let e = String(email).trim().toLowerCase();
+  const [local, domain] = e.split("@");
+  if (!domain) return null;
+  if (domain === "gmail.com" || domain === "googlemail.com") e = `${local.replace(/\./g, "")}@${domain}`;
+  return e;
+}
+// E.164: "+" then digits. Expects the caller to supply the country code.
+function normalizePhone(phone) {
+  if (!phone) return null;
+  const digits = String(phone).replace(/[^\d+]/g, "");
+  return digits.startsWith("+") ? digits : null; // without a country code, omit rather than guess
+}
+const hashOrNull = (v) => (v ? sha256Hex(v) : null);
+
+/** GA4 Measurement Protocol. clientId must be the real `_ga` client id (raw cookie accepted). */
+export async function sendGa4Event({ clientId, eventName, params, email, phone }) {
   const measurementId = process.env.GA4_MEASUREMENT_ID; // {{PLACEHOLDER}}
   const apiSecret = process.env.GA4_API_SECRET;         // {{PLACEHOLDER}}
-  if (!measurementId || !apiSecret) {
-    throw new Error("GA4_MEASUREMENT_ID and GA4_API_SECRET must be set");
-  }
+  if (!measurementId || !apiSecret) throw new Error("GA4_MEASUREMENT_ID and GA4_API_SECRET must be set");
+  if (!clientId) throw new Error("clientId (the _ga cookie) is required — never send a constant placeholder");
+  if (params && "transaction_id" in params && !params.transaction_id) delete params.transaction_id; // empty ids dedupe together
+
+  const userData = {};
+  const em = hashOrNull(normalizeEmail(email));
+  const ph = hashOrNull(normalizePhone(phone));
+  if (em) userData.sha256_email_address = [em];
+  if (ph) userData.sha256_phone_number = [ph];
+
   const url = `${GA4_ENDPOINT}?measurement_id=${encodeURIComponent(measurementId)}&api_secret=${encodeURIComponent(apiSecret)}`;
   const body = {
-    client_id: clientId, // GA4 client_id from the cookie _ga or generated server-side
+    client_id: clientId,
     events: [{ name: eventName, params: params || {} }],
-    ...(userData ? { user_data: { sha256_email_address: sha256(userData.email || ""), sha256_phone_number: sha256(userData.phone || "") } } : {})
+    ...(Object.keys(userData).length ? { user_data: userData } : {}) // needs "user-provided data collection" on in GA4
   };
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  // GA4 MP returns 204 on success.
-  if (res.status !== 204) {
-    const text = await res.text();
-    throw new Error(`GA4 MP failed ${res.status}: ${text}`);
-  }
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (res.status !== 204) throw new Error(`GA4 MP failed ${res.status}: ${await res.text()}`);
   return { ok: true };
 }
 
+/** Data Manager API: offline conversion keyed on gclid/gbraid/wbraid plus hashed user data. */
+export async function uploadOfflineConversion({ transactionId, eventTime, gclid, gbraid, wbraid, email, phone, value, currency, adUserData, adPersonalization, validateOnly = false }) {
+  const token = process.env.GOOGLE_OAUTH_ACCESS_TOKEN;               // {{PLACEHOLDER}}
+  const customerId = process.env.GOOGLE_ADS_CUSTOMER_ID;             // {{PLACEHOLDER}}
+  const conversionActionId = process.env.GOOGLE_ADS_CONVERSION_ACTION_ID; // {{PLACEHOLDER}}
+  const loginCustomerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
+  if (!token || !customerId || !conversionActionId) {
+    throw new Error("GOOGLE_OAUTH_ACCESS_TOKEN, GOOGLE_ADS_CUSTOMER_ID and GOOGLE_ADS_CONVERSION_ACTION_ID must be set");
+  }
+  if (!transactionId) throw new Error("transactionId is required (re-sending it adjusts the conversion)");
+
+  const userIdentifiers = [];
+  const em = hashOrNull(normalizeEmail(email));
+  const ph = hashOrNull(normalizePhone(phone));
+  if (em) userIdentifiers.push({ emailAddress: em });
+  if (ph) userIdentifiers.push({ phoneNumber: ph });
+  const adIdentifiers = Object.fromEntries(Object.entries({ gclid, gbraid, wbraid }).filter(([, v]) => v));
+  if (!userIdentifiers.length && !Object.keys(adIdentifiers).length) throw new Error("need a click id or hashed user data to match");
+
+  const consentValue = (v) => (v === true ? "CONSENT_GRANTED" : v === false ? "CONSENT_DENIED" : undefined);
+  const destination = {
+    operatingAccount: { accountType: "GOOGLE_ADS", accountId: customerId.replace(/-/g, "") },
+    productDestinationId: conversionActionId,
+    ...(loginCustomerId ? { loginAccount: { accountType: "GOOGLE_ADS", accountId: loginCustomerId.replace(/-/g, "") } } : {})
+  };
+  const body = {
+    destinations: [destination],
+    encoding: "HEX",
+    // Google calls consent.adUserData "highly recommended": without it conversions may not be attributable.
+    consent: { adUserData: consentValue(adUserData), adPersonalization: consentValue(adPersonalization) },
+    validateOnly,
+    events: [{
+      transactionId,
+      eventTimestamp: new Date(eventTime || Date.now()).toISOString(),
+      eventSource: "WEB",
+      ...(Object.keys(adIdentifiers).length ? { adIdentifiers } : {}),
+      ...(userIdentifiers.length ? { userData: { userIdentifiers } } : {}),
+      ...(value != null ? { conversionValue: Number(value), currency } : {})
+    }]
+  };
+  const res = await fetch(DATA_MANAGER_ENDPOINT, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Data Manager ingest failed ${res.status}: ${JSON.stringify(json)}`);
+  return { ok: true, requestId: json.requestId, fieldWarnings: json.fieldWarnings || [] };
+}
+
 // Express/Hono/Fastify-shaped handler — adapt to your router.
+// Send the GA4 event at order time; send the offline upload when the CRM confirms the outcome.
 export async function handleConversion(req, res) {
   try {
-    const { clientId, email, phone, value, currency, transactionId } = req.body || {};
-    await sendGa4Event({
-      clientId: clientId || "anonymous",
-      eventName: "purchase",
-      params: { value, currency, transaction_id: transactionId },
-      userData: { email, phone }
-    });
-    return res.status(200).json({ ok: true });
+    const { clientId, email, phone, value, currency, transactionId, gclid, gbraid, wbraid, consent } = req.body || {};
+    const results = {};
+    if (clientId) {
+      results.ga4 = await sendGa4Event({ clientId, eventName: "purchase", params: { value, currency, transaction_id: transactionId }, email, phone });
+    }
+    if (gclid || gbraid || wbraid || email || phone) {
+      results.ads = await uploadOfflineConversion({ transactionId, gclid, gbraid, wbraid, email, phone, value, currency,
+        adUserData: consent?.ad_user_data, adPersonalization: consent?.ad_personalization });
+    }
+    return res.status(200).json({ ok: true, ...results });
   } catch (e) {
     return res.status(500).json({ ok: false, error: String(e?.message || e) });
   }

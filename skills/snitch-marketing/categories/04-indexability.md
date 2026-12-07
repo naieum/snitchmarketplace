@@ -83,7 +83,7 @@ Literal strings:
 - `noindex` on search-result pages / faceted filters. Intentional; prevents index bloat.
 - `noindex` on staging / preview environments (verified by hostname or env var). Required, not a finding.
 - `noindex` on thank-you / confirmation pages after form submission. Intentional.
-- `nosnippet` on premium / paywalled content. Intentional (publisher wants users to click through to read).
+- `nosnippet` on premium / paywalled content. Intentional (publisher wants users to click through to read). Its AI-answer consequence (`nosnippet` / `max-snippet` also keep a page out of AI Overviews and AI Mode) is judged in Cat 82 Layer 1, not here.
 
 ### Context Check
 

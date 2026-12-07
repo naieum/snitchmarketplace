@@ -1,11 +1,11 @@
 # Setup — Consent Mode v2
 
-Walkthrough for `setup consent-mode`. Goal: install the v2 default-deny snippet plus integration glue with a CMP, so pixels respect EU/UK/EEA + CCPA + state laws.
+Walkthrough for `setup consent-mode`. Goal: install the v2 default-deny snippet plus integration glue with a CMP, so pixels respect EEA/UK/CH opt-in rules and US state opt-out + GPC rules.
 
 ## Pre-checks
 
 1. **Run `bash ads-ready.sh state site <url> consent`.** Reports CMP detection (Cookiebot, OneTrust) and CMv2 default state.
-2. **Identify regional scope.** EU/UK/EEA + Switzerland → CMv2 mandatory. CA + state laws → opt-out + GPC respect required.
+2. **Identify regional scope.** EEA → Google requires consent signals (Consent Mode or TCF); EEA/UK/CH → Microsoft UET requires them, and consent is legally required in all three. US opt-out states → a sale/share/targeted-ads opt-out path, and GPC honored in the signal states (`04-consent-and-cmp.md` has the list).
 3. **Confirm no existing CMP that conflicts.** Two CMPs at once = chaos.
 
 ## Steps
@@ -19,7 +19,7 @@ bash ads-ready.sh recommend cmp
 Catalog: OneTrust (enterprise), Cookiebot (mid-market), CookieYes (free tier), Klaro (open-source), Termly (small biz), Osano (mid-market).
 
 - **Budget**: Klaro (free, self-hosted) → CookieYes free / Cookiebot ($11+) → Termly ($15+) → Osano ($199+) → OneTrust (enterprise quote).
-- **Compliance scope**: full IAB TCF v2.2 + multi-jurisdiction → OneTrust / Cookiebot / Osano. Single-region GDPR → CookieYes / Klaro / Termly.
+- **Compliance scope**: IAB TCF v2.3 (v2.4 disclosures) + multi-jurisdiction → OneTrust / Cookiebot / Osano. Single-region GDPR → CookieYes / Klaro / Termly.
 - **DevOps**: managed (auto cookie scan) → Cookiebot / OneTrust / CookieYes / Termly / Osano. Self-hosted → Klaro.
 
 ### 2. Install the chosen CMP (manual / external-tool)
@@ -46,12 +46,15 @@ Default-deny snippet — first inline script in `<head>`, before the CMP:
     ad_user_data: 'denied',
     ad_personalization: 'denied',
     analytics_storage: 'denied',
-    wait_for_update: 500
+    wait_for_update: 500,
+    region: [/* EEA + GB + CH, or wherever the banner shows */]
   });
 </script>
 ```
 
-Locks tags into deny mode for first 500ms while CMP loads + reads prior consent. After 500ms (or after `gtag('consent','update',...)`), tags fire with actual state.
+If the CMP loads asynchronously, tags wait up to 500 ms for `gtag('consent','update',...)`; with no update by then they fire with the default. Scope the strict default to the regions that see the banner — the starter template carries the full EEA + GB + CH list.
+
+Pick the mode deliberately: **basic** (the CMP blocks Google tags until consent; nothing is sent on decline) or **advanced** (tags load denied and send cookieless pings that feed conversion modeling). The verification step depends on which one you chose.
 
 ### 4. Apply integration glue (auto)
 
@@ -61,22 +64,25 @@ bash ads-ready.sh fix consent-mode
 
 The apply step:
 - Adds default-deny snippet to host file `<head>`.
-- For platforms not natively wired by the CMP, adds bridge calls:
-  - `fbq('consent','grant'/'revoke')` for Meta.
-  - `ttq.consent('grant'/'revoke')` for TikTok.
-  - `pintrk('consent','grant')` for Pinterest.
-  - etc.
+- For platforms not natively wired by the CMP, add the platform's own call (none of them read Consent Mode):
+  - Meta: `fbq('consent','revoke')` before `fbq('init')` on every page; `fbq('consent','grant')` on accept.
+  - Microsoft UET: `window.uetq.push('consent','default',{'ad_storage':'denied'})` before UET loads; `'update'` on accept.
+  - TikTok: `ttq.holdConsent()` before `ttq.load()`; `ttq.grantConsent()` / `ttq.revokeConsent()`.
+  - Pinterest: `pintrk('setconsent', false)`; `true` on accept.
+  - OpenAI: `oaiq('consent', false)` before `oaiq('init', …)`; `oaiq('consent', true)` on accept (it defaults to true).
+  - Snap, Reddit, X, LinkedIn: no consent call — load the script only after the marketing category is granted.
+- Skips the default snippet when the project already has a `gtag('consent', …)` call or a detected CMP that injects Consent Mode itself.
 
 Most paid CMPs (Cookiebot, OneTrust, CookieYes, Termly, Osano) wire automatically. Klaro requires manual config of the `services` list.
 
 ### 5. Verify consent signals reach platforms (manual)
 
-Click "Decline All". In DevTools → Network confirm:
-- No requests to googletagmanager.com / google-analytics.com (analytics denied).
-- No requests to facebook.com / connect.facebook.net (ads denied).
-- No requests to other platform domains.
+Click "Decline All" in a clean profile. In DevTools → Network and Application → Cookies confirm:
+- **Advanced mode**: Google and UET requests may still appear — they must carry the denied state (Tag Assistant's consent view) and no `_ga` / `_gcl_*` / `_uet*` cookies are written. Cookieless pings are expected.
+- **Basic mode**: no requests to googletagmanager.com / google-analytics.com at all.
+- Platforms with a consent call or a load gate (Meta, TikTok, Pinterest, OpenAI, Snap, Reddit, X, LinkedIn): no requests to their domains and none of their cookies.
 
-Click "Accept All" and confirm those requests appear.
+Click "Accept All" and confirm the requests and cookies appear.
 
 For finer verification, use Tag Assistant (shows consent state per tag) or Meta Pixel Helper (shows consent_state field).
 
@@ -99,13 +105,16 @@ does not report a default state; read the `html` slice and check the `'default'`
 
 | Symptom | Cause |
 |---|---|
-| Tags fire BEFORE consent prompt closes | `wait_for_update` too short or default-deny script below CMP in source order |
+| Tags fire with granted state BEFORE the prompt closes | default-deny script below the CMP or the tags in source order; `wait_for_update` too short for an async CMP |
 | Banner appears every page reload | CMP cookie not being set; check CMP host domain matches site apex |
 | Consent state ignored on "Accept All" | CMP not calling `gtag('consent','update',...)` — wire manually if your CMP doesn't |
-| Google Ads conversions still down post-fix | EU enforcement of CMv2 lifts conversions ~30-60 days after fix; not instant |
+| Google Ads conversions still down post-fix | Conversion modeling needs ≥700 ad clicks over 7 days per country and domain grouping, then a training period; basic mode gets a general model, advanced an advertiser-specific one |
+| Banner "declines" but Meta / TikTok still fire | the CMP gates Google only; add the platform's own call or a load gate (step 4) |
 
 ## See also
 
 - `04-consent-and-cmp.md` — full reference.
 - `references/recommendations/cmp.md` — vendor catalog.
 - Google CMv2: https://developers.google.com/tag-platform/security/guides/consent
+- Basic vs advanced: https://support.google.com/google-ads/answer/10000067
+- Conversion modeling thresholds: https://support.google.com/google-ads/answer/10548233

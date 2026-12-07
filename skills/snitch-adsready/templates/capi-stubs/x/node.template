@@ -9,13 +9,22 @@
 //   X_ADS_ACCESS_TOKEN_SECRET
 //   X_ADS_ACCOUNT_ID
 //   X_ADS_PIXEL_ID
+//   X_ADS_EVENT_ID      the Events Manager event id (e.g. tw-xxxx-yyyy) — fixed per conversion TYPE
+//
+// Dedup: conversion_id = the same per-occurrence key the pixel sends as conversion_id.
+// Reference: https://docs.x.com/x-ads-api/measurement/web-conversions
 
 import crypto from "node:crypto";
 
 const API_BASE = "https://ads-api.x.com/12";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+const hashEmail = (e) => sha256Hex(String(e).trim().toLowerCase());
+// X wants E.164 WITH the "+" before hashing ("+11234567890"). Without a country code, omit.
+const hashPhone = (p) => {
+  const s = String(p).replace(/[^\d+]/g, "");
+  return s.startsWith("+") ? sha256Hex(s) : null;
+};
 
 /** Minimal OAuth 1.0a header generator. For production prefer a tested library (oauth-1.0a + crypto). */
 function oauth1Header(method, url, params) {
@@ -47,22 +56,23 @@ function oauth1Header(method, url, params) {
 export async function sendXConversion(event) {
   const accountId = process.env.X_ADS_ACCOUNT_ID;     // {{PLACEHOLDER}}
   const pixelId = process.env.X_ADS_PIXEL_ID;         // {{PLACEHOLDER}}
-  if (!accountId || !pixelId) throw new Error("X_ADS_ACCOUNT_ID and X_ADS_PIXEL_ID must be set");
+  const eventTypeId = process.env.X_ADS_EVENT_ID;     // {{PLACEHOLDER}}
+  if (!accountId || !pixelId || !eventTypeId) throw new Error("X_ADS_ACCOUNT_ID, X_ADS_PIXEL_ID and X_ADS_EVENT_ID must be set");
 
   const url = `${API_BASE}/measurement/conversions/${pixelId}`;
   const body = {
     conversions: [{
       conversion_time: new Date(event.conversionTime || Date.now()).toISOString(),
-      event_id: event.eventId,
+      event_id: eventTypeId,                       // conversion type, not the per-occurrence id
       identifiers: [
-        event.email ? { hashed_email: sha256(event.email) } : null,
-        event.phone ? { hashed_phone_number: sha256(event.phone) } : null,
-        event.twclid ? { twclid: event.twclid } : null
+        event.twclid ? { twclid: event.twclid } : null,
+        event.email ? { hashed_email: hashEmail(event.email) } : null,
+        event.phone && hashPhone(event.phone) ? { hashed_phone_number: hashPhone(event.phone) } : null
       ].filter(Boolean),
       number_items: event.quantity,
-      price_micro: event.value ? Math.round(event.value * 1_000_000) : undefined,
-      currency: event.currency,
-      conversion_id: event.eventId,
+      value: event.value != null ? Number(event.value).toFixed(2) : undefined, // string, e.g. "20.00"
+      price_currency: event.currency,
+      conversion_id: event.conversionId,           // dedup key shared with the pixel
       description: event.description
     }]
   };
@@ -85,7 +95,7 @@ export async function sendXConversion(event) {
 export async function handleConversion(req, res) {
   try {
     const r = await sendXConversion({
-      eventId: req.body.event_id,
+      conversionId: req.body.conversion_id || req.body.event_id,
       conversionTime: req.body.conversion_time,
       email: req.body.email,
       phone: req.body.phone,

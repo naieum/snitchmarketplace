@@ -1,52 +1,52 @@
-# Apple Search Ads — Python stub.
+# Apple Ads — Python stub. (Apple Search Ads was renamed Apple Ads on 2025-04-14.)
 # Two responsibilities:
-#   1) Mint a JWT and exchange it for an access token to call the Search Ads Campaign Management API.
-#   2) Receive SKAdNetwork / AdAttributionKit postbacks, verify Apple's signature, store conversions.
+#   1) Mint the client-secret JWT and exchange it for an Apple Ads Platform API token
+#      (https://api.ads.apple.com/v1 — supersedes Campaign Management API v5, sunset 2027-01-26).
+#   2) Receive AdAttributionKit postbacks, verify Apple's JWS signature against Apple's published
+#      P-256 keys, de-duplicate on postback-identifier. SKAdNetwork postbacks use a different
+#      signature scheme — leave those to your MMP or implement Apple's SKAdNetwork verification.
 #
 # Env vars (NEVER commit):
-#   APPLE_SEARCH_ADS_PRIVATE_KEY   PEM ECDSA P-256 private key
-#   APPLE_SEARCH_ADS_TEAM_ID       also the OAuth client_id
-#   APPLE_SEARCH_ADS_KEY_ID
-#   APPLE_SEARCH_ADS_ORG_ID
+#   APPLE_ADS_PRIVATE_KEY    PEM EC P-256 private key (openssl ecparam -genkey -name prime256v1 -noout)
+#   APPLE_ADS_CLIENT_ID      clientId (JWT sub, token client_id)
+#   APPLE_ADS_TEAM_ID        teamId — a separate value (JWT iss)
+#   APPLE_ADS_KEY_ID         keyId (JWT header kid)
+#   APPLE_ADS_AD_ACCOUNT_ID  scopes requests via X-AP-Context: adAccountId=<id>
 #
 # Reference:
-#   https://developer.apple.com/documentation/apple_search_ads/implementing_oauth_for_the_apple_search_ads_api
-#   https://developer.apple.com/documentation/storekit/skadnetwork
-#   https://developer.apple.com/documentation/adattributionkit
+#   https://developer.apple.com/documentation/apple-ads-platform-api/implementing-oauth-for-the-apple-ads-platform-api
+#   https://developer.apple.com/documentation/adattributionkit/verifying-a-postback
+# Requires: PyJWT with the cryptography extra (pip install "pyjwt[crypto]"), requests.
 
 import os
 import time
 from typing import Any
 
-import jwt   # PyJWT
+import jwt   # PyJWT[crypto]
 import requests
 
 
-def mint_client_assertion() -> str:
-    team_id = os.environ["APPLE_SEARCH_ADS_TEAM_ID"]
-    key_id = os.environ["APPLE_SEARCH_ADS_KEY_ID"]
-    private_key_pem = os.environ["APPLE_SEARCH_ADS_PRIVATE_KEY"]
-
+def mint_client_secret() -> str:
     now = int(time.time())
     payload = {
-        "iss": team_id,
-        "sub": team_id,
+        "iss": os.environ["APPLE_ADS_TEAM_ID"],    # {{PLACEHOLDER}}
+        "sub": os.environ["APPLE_ADS_CLIENT_ID"],  # {{PLACEHOLDER}}
         "aud": "https://appleid.apple.com",
         "iat": now,
-        "exp": now + 180 * 86400,  # max 180 days per Apple
+        "exp": now + 3600,  # Apple allows < 180 days
     }
-    headers = {"alg": "ES256", "kid": key_id}
-    return jwt.encode(payload, private_key_pem, algorithm="ES256", headers=headers)
+    headers = {"alg": "ES256", "kid": os.environ["APPLE_ADS_KEY_ID"]}  # {{PLACEHOLDER}}
+    return jwt.encode(payload, os.environ["APPLE_ADS_PRIVATE_KEY"], algorithm="ES256", headers=headers)
 
 
-def exchange_for_access_token(client_assertion: str) -> str:
+def get_api_access_token() -> str:
     r = requests.post(
         "https://appleid.apple.com/auth/oauth2/token",
         data={
             "grant_type": "client_credentials",
             "scope": "searchadsorg",
-            "client_id": os.environ["APPLE_SEARCH_ADS_TEAM_ID"],
-            "client_secret": client_assertion,
+            "client_id": os.environ["APPLE_ADS_CLIENT_ID"],
+            "client_secret": mint_client_secret(),
         },
         timeout=5,
     )
@@ -54,26 +54,53 @@ def exchange_for_access_token(client_assertion: str) -> str:
     return r.json()["access_token"]
 
 
-def get_api_access_token() -> str:
-    return exchange_for_access_token(mint_client_assertion())
+def query_campaigns(access_token: str) -> list[dict[str, Any]]:
+    r = requests.post(
+        "https://api.ads.apple.com/v1/campaigns/query",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "X-AP-Context": f"adAccountId={os.environ['APPLE_ADS_AD_ACCOUNT_ID']}",
+        },
+        json={"pagination": {"offset": 0, "pageSize": 200}},
+        timeout=10,
+    )
+    r.raise_for_status()
+    return r.json().get("result", [])
 
 
-def verify_and_store_skan_postback(postback: dict) -> dict[str, Any]:
-    """
-    Verify an SKAdNetwork postback (v3+/v4) or AdAttributionKit postback.
-    Apple signs each postback; the verification reconstructs a canonical input and
-    checks the ECDSA secp256r1 signature against Apple's public key.
-    See: https://developer.apple.com/documentation/storekit/skadnetwork/verifying-an-install-validation-postback
-    Production should use Apple's reference implementation; this stub is minimal.
-    """
-    sig = postback.get("attribution-signature")
-    version = postback.get("version")
-    if not (sig and version):
-        raise RuntimeError("Postback missing attribution-signature/version")
-    # Fetch + cache https://api.skadnetwork.apple.com/.well-known/jwks.json
-    # then verify per the version's canonical-input rules.
-    return {"verified": True, "version": version, "postback": postback}
+# Apple's published AdAttributionKit signing keys (SPKI DER, base64), chosen by the JWS kid.
+AAK_KEYS = {
+    "apple-cas-identifier/0": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWdp8GPcGqmhgzEFj9Z2nSpQVddayaPe4FMzqM9wib1+aHaaIzoHoLN9zW4K8y4SPykE3YVK3sVqW6Af0lfx3gg==",          # production
+    "apple-development-identifier/0": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELeEDzpJEP+/qRSE5hJVC1p1J0ssUnQGMzBBbvnACBok8OVGGLgxL0myrKiy6lvRtSlLRsWit87i+vftD8AEqeQ==",  # dev, end-to-end
+    "apple-development-identifier/1": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8YzdO7eM97s/IJ25kdW5CZ3A14USE5IJ5Ha/vhWaxI6UBI1ZxCEvjrKxVluVGe6qWwF1BDFq+QHqKfH5u+wxHQ==",  # dev settings
+}
+PRODUCTION_ONLY = os.environ.get("APP_ENV") == "production"
 
 
-def handle_postback(payload: dict) -> dict:
-    return verify_and_store_skan_postback(payload)
+def verify_adattributionkit_postback(body: Any) -> dict[str, Any]:
+    """Return {"verified": bool, "payload"|"reason": ...}. Count only verified, unique postbacks."""
+    token = body.strip() if isinstance(body, str) else (body or {}).get("jws-string")
+    if not token or token.count(".") != 2:
+        return {"verified": False, "reason": "no compact JWS in body"}
+    kid = jwt.get_unverified_header(token).get("kid")
+    if PRODUCTION_ONLY and kid != "apple-cas-identifier/0":
+        return {"verified": False, "reason": "non-production key in production"}
+    key_b64 = AAK_KEYS.get(kid)
+    if not key_b64:
+        return {"verified": False, "reason": f"unknown kid {kid}"}
+    pem = f"-----BEGIN PUBLIC KEY-----\n{key_b64}\n-----END PUBLIC KEY-----\n"
+    try:
+        payload = jwt.decode(token, pem, algorithms=["ES256"], options={"verify_aud": False})
+    except jwt.InvalidTokenError as e:
+        return {"verified": False, "reason": f"signature check failed: {e}"}
+    return {"verified": True, "payload": payload}
+
+
+# Example handler. Always answer 200 once received (a 500 makes the device retry for up to 9 days).
+def handle_postback(body: Any, seen, store) -> dict:
+    result = verify_adattributionkit_postback(body)
+    if result["verified"]:
+        pid = result["payload"].get("postback-identifier")
+        if pid and not seen(pid):  # dedupe on postback-identifier; check did-win
+            store(result["payload"])
+    return {"ok": True, "verified": result["verified"]}

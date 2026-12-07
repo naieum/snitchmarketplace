@@ -19,11 +19,12 @@ After every `fix`, verify in the platform's own UI. Pixels can show as installed
 | `fix pixel-install reddit` | Reddit Ads → Events Manager → Pixel → Pixel Health |
 | `fix pixel-install snapchat` | Snap Ads Manager → Events Manager → Pixel → Diagnostics |
 | `fix pixel-install apple` | App Store Connect → Apps → App Analytics → SKAdNetwork |
+| `fix pixel-install openai` | OpenAI Ads Manager → Conversions → Data Source → (⋯) → Test, then Event Stream (test events carry a **Test** label for up to 30 min) |
 | `fix consent-mode` | Google Tag Assistant → Consent column shows the four signals |
 | `fix capi-stub <platform>` | Platform Events Manager → Test Events tab |
-| `fix ads-txt` | Google AdSense → Sites → ads.txt status; adstxt.guru |
-| `fix structured-data` | Merchant Center → Diagnostics; Rich Results Test |
-| `fix security-headers` | securityheaders.com (target A); Mozilla Observatory (target 90+) |
+| `fix ads-txt` | Google AdSense → Sites → ads.txt status; each exchange's `sellers.json` |
+| `fix structured-data` | Merchant Center → Products → Needs attention; Rich Results Test |
+| `fix security-headers` | securityheaders.com (target A); MDN HTTP Observatory, https://developer.mozilla.org/en-US/observatory (target 90+) |
 | `fix mobile-meta` | PageSpeed Insights, mobile strategy (Google retired the standalone Mobile-Friendly Test in December 2023) |
 | `fix verification-meta` | Search Console → Settings → Ownership; Bing Webmaster → Site verification |
 
@@ -45,7 +46,8 @@ After every `fix`, verify in the platform's own UI. Pixels can show as installed
 | Pinterest Ads | https://ads.pinterest.com |
 | Reddit Ads | https://ads.reddit.com |
 | Snap Ads Manager | https://ads.snapchat.com |
-| Apple Search Ads | https://searchads.apple.com |
+| Apple Ads | https://ads.apple.com |
+| OpenAI Ads Manager | https://ads.openai.com |
 | App Store Connect | https://appstoreconnect.apple.com |
 
 ## CMP dashboards

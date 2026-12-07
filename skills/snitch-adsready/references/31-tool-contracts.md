@@ -28,7 +28,7 @@ Every read tool's document opens with:
   "error": "unknown platform",
   "code": "E_USAGE",
   "got": "bogus",
-  "valid": ["google", "meta", "microsoft", "linkedin", "tiktok", "x", "pinterest", "reddit", "snapchat", "apple"]
+  "valid": ["google", "meta", "microsoft", "linkedin", "tiktok", "x", "pinterest", "reddit", "snapchat", "apple", "openai"]
 }
 ```
 
@@ -100,7 +100,8 @@ Digest, verbatim from a real run against `https://example.com`:
     "pinterest": { "platform": "pinterest", "detected": false, "ids": [] },
     "reddit":    { "platform": "reddit", "detected": false, "ids": [] },
     "snapchat":  { "platform": "snapchat", "detected": false, "ids": [] },
-    "apple":     { "platform": "apple", "detected": false, "ids": [], "note": "Apple Search Ads is iOS-only; ..." }
+    "apple":     { "platform": "apple", "detected": false, "ids": [], "note": "Apple Ads (App Store) is iOS-only; ..." },
+    "openai":    { "platform": "openai", "detected": false, "ids": [], "consent_false_call": false, "note": "The Pixel defaults consent to true; ..." }
   },
   "consent": { "platform": "none", "consent_mode_v2": false, "has_data_layer": false },
   "lead_capture": {
@@ -141,11 +142,15 @@ Reading it correctly:
 - **There is no `verdict`.** The tool extracts; the agent judges. `score` is the only thing
   that renders a number, and it is a heuristic (see below).
 - `robots.crawler_access` gives per-agent verdicts (`blocked`, `allowed`,
-  `blocked-by-default`, `allowed-by-default`) for ad/presence crawlers (AdsBot-Google,
-  AdIdxBot, bingbot, facebookexternalhit, Applebot) and AI crawlers (GPTBot, OAI-SearchBot,
-  ChatGPT-User, PerplexityBot, ClaudeBot, Google-Extended, Applebot-Extended). Whole-site
-  `Disallow: /` heuristic only — path-level rules are not evaluated. It is `{}` when the site
-  serves no robots.txt.
+  `blocked-by-default`, `allowed-by-default`) for ad / feed / presence crawlers (AdsBot-Google,
+  AdsBot-Google-Mobile, Storebot-Google, AdIdxBot, bingbot, facebookexternalhit, Applebot,
+  OAI-AdsBot) and AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot,
+  Google-Extended, Applebot-Extended). AdsBot-Google(-Mobile) ignore the `*` group, so they are
+  never `blocked-by-default`. Whole-site `Disallow: /` heuristic only — path-level rules and
+  CDN / WAF blocks are not evaluated. It is `{}` when the site serves no robots.txt.
+- `pixels.openai.consent_false_call` is true when `oaiq("consent", false)` appears in the
+  served HTML. The OpenAI Pixel defaults consent to true; false here is evidence to check the
+  CMP, not a Finding on its own (a CMP can set it at runtime).
 - `lead_capture.flags` are static-HTML heuristics. When `gtm_present` is true, check inside the
   GTM container before reporting `untracked_phone_path` or `offline_import_not_ready` as a
   finding.
@@ -375,7 +380,7 @@ Check `.options | type` before iterating. Areas: `cmp`, `gtm-server`, `capi-help
       "unlocks": ["state lighthouse <url> (full audit JSON instead of PSI fallback)"] }
   ],
   "platform_auth": [
-    { "platform": "google", "env_vars": ["GOOGLE_ADS_DEVELOPER_TOKEN", "..."], "present": false,
+    { "platform": "google", "env_vars": ["GOOGLE_ADS_REFRESH_TOKEN", "..."], "present": false,
       "signup_url": "https://..." }
   ]
 }

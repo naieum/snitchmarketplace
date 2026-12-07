@@ -15,6 +15,7 @@ Skip if the brand is in a niche too narrow for query-volume measurement (highly 
 1. From STEP 0.5 Discovery + STEP 0.7 Competitor Research: extract the brand's stated topics and the competitor positioning H1s.
 2. `Read` `/blog`, `/docs`, and `/changelog` route titles + headings to capture topics the brand has already produced content for.
 3. If Google Search Console export is available: read it for existing query/click/impression data.
+4. Search volume, CPC and difficulty come only from a keyword data source — OpenSEO or DataForSEO if connected or the user opts in (`references/optional-data-sources.md`: offer once per run, ask before paid calls), or a tool export the user provides. Without one, report queries without volume.
 
 **Crawl mode, required tool calls:**
 
@@ -26,7 +27,7 @@ Skip if the brand is in a niche too narrow for query-volume measurement (highly 
 
 ### Forbidden claims
 
-- "Volume is probably high." Without a keyword tool's volume data, you don't know. Either get the data (Ahrefs / Semrush / GSC export) or report queries without volume claims.
+- "Volume is probably high." Without a keyword tool's volume data, you don't know. Either get the data (OpenSEO, DataForSEO, a paid tool's export, or a GSC export) or report queries without volume claims.
 - "This is a low-competition keyword." A difficulty score alone is never enough — scores are typically referring-domains-only proxies (see "Vetting winnability" below). The claim requires the score plus the five-check manual SERP validation. Score + eyeballs, never score alone.
 - A keyword-difficulty number cited without naming the tool that produced it. Different tools' scores for the same keyword diverge wildly; an unattributed score is not comparable to anything.
 - "High volume" as justification for targeting a query containing another brand's name. Navigational queries concentrate nearly all clicks on the brand's #1 result — position 3 gets almost nothing. Target one only when a non-brand page can fully satisfy the intent (a fact, number, or how-to about the brand: fair game; a login or homepage destination: skip).

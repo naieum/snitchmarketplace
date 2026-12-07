@@ -28,9 +28,8 @@ Priority `1` ensures it runs before plugin-injected scripts so consent default b
 
 | Plugin | Coverage | Notes |
 |---|---|---|
-| **Site Kit by Google** | GA, Google Ads, Search Console | Official Google plugin |
+| **Site Kit by Google** | GA, Google Ads, Search Console | Official Google plugin. Its consent mode needs the WP Consent API plugin plus a compatible CMP plugin; Google's EU user consent policy covers EEA, Switzerland and UK visitors |
 | **PixelYourSite** | Meta, Google, TikTok, Pinterest, Bing, LinkedIn | Multi-platform; Pro covers e-commerce |
-| **Pixel Caffeine (free)** | Meta only | Simple |
 | **MonsterInsights** | GA4 | E-commerce friendly; free + Pro |
 | **GTM4WP** | Google Tag Manager | Best for GTM-committed teams |
 

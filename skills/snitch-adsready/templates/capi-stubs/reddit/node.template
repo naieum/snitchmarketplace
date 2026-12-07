@@ -1,50 +1,76 @@
-// Reddit Conversions API — Node.js stub.
-// Hashes PII with SHA-256, posts to /api/v2.0/conversions/events/<account_id>.
-// Pair with the client-side rdt pixel's event_id for deduplication.
+// Reddit Conversions API v3 — Node.js stub.
+// Hashes PII with SHA-256, posts to /api/v3/pixels/<pixel_id>/conversion_events.
+// Pair with the client-side rdt pixel's conversionId for deduplication (metadata.conversion_id);
+// events must reach Reddit within two days for dedup to work.
+// Reference: https://ads-api.reddit.com/docs/v3/guides/programs/capi/direct-integration
+//            https://ads-api.reddit.com/docs/v3/guides/programs/capi/migration (v2.0 → v3)
 //
 // Env vars (NEVER commit):
-//   REDDIT_ADS_ACCESS_TOKEN
-//   REDDIT_ADS_ACCOUNT_ID
-//   REDDIT_ADS_PIXEL_ID
+//   REDDIT_ADS_ACCESS_TOKEN   conversion access token (created by a business admin in Events Manager)
+//   REDDIT_ADS_PIXEL_ID       the pixel id (a2_… / t2_…) from Events Manager — v3 puts it in the URL
+//   REDDIT_TEST_ID            optional — test id from Events Manager → Event Testing
 
 import crypto from "node:crypto";
 
-const sha256 = (s) =>
-  crypto.createHash("sha256").update(String(s).trim().toLowerCase()).digest("hex");
+const sha256Hex = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+// Reddit canonicalization: lowercase, drop the first "+" and everything after it in the local part,
+// strip periods from the local part. Never hash an empty string.
+function normEmail(email) {
+  if (!email) return "";
+  const e = String(email).trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 1) return "";
+  const local = e.slice(0, at).split("+")[0].replace(/\./g, "");
+  return `${local}@${e.slice(at + 1)}`;
+}
+// E.164: "+" then country code + number, digits only (extension removed by the caller).
+const normPhone = (p) => {
+  const digits = p ? String(p).replace(/\D/g, "") : "";
+  return digits ? `+${digits}` : "";
+};
+const hashed = (v) => (v ? sha256Hex(v) : undefined);
 
 export async function sendRedditConversion(event) {
   const accessToken = process.env.REDDIT_ADS_ACCESS_TOKEN;     // {{PLACEHOLDER}}
-  const accountId = process.env.REDDIT_ADS_ACCOUNT_ID;          // {{PLACEHOLDER}}
   const pixelId = process.env.REDDIT_ADS_PIXEL_ID;              // {{PLACEHOLDER}}
-  if (!accessToken || !accountId || !pixelId) {
-    throw new Error("REDDIT_ADS_ACCESS_TOKEN, ACCOUNT_ID, PIXEL_ID must be set");
+  const testId = process.env.REDDIT_TEST_ID;                    // optional
+  if (!accessToken || !pixelId) {
+    throw new Error("REDDIT_ADS_ACCESS_TOKEN and REDDIT_ADS_PIXEL_ID must be set");
   }
 
-  const url = `https://ads-api.reddit.com/api/v2.0/conversions/events/${accountId}`;
+  const url = `https://ads-api.reddit.com/api/v3/pixels/${encodeURIComponent(pixelId)}/conversion_events`;
   const body = {
-    test_mode: process.env.REDDIT_TEST_MODE === "true",
-    events: [{
-      event_at: new Date(event.eventTime || Date.now()).toISOString(),
-      event_type: { tracking_type: event.eventType },             // e.g. "Purchase"
-      click_id: event.rdtCid,
-      event_metadata: {
-        currency: event.currency,
-        item_count: event.quantity,
-        value_decimal: event.value,
-        conversion_id: event.eventId,                              // dedup
-        products: event.products
-      },
-      user: {
-        email: event.email ? sha256(event.email) : undefined,
-        external_id: event.externalId ? sha256(event.externalId) : undefined,
-        ip_address: event.ip,
-        user_agent: event.userAgent,
-        screen_dimensions: event.screen,
-        aaid: event.aaid,
-        idfa: event.idfa
-      },
-      pixel_id: pixelId
-    }]
+    data: {
+      ...(testId ? { test_id: testId } : {}),
+      events: [{
+        event_at: Number(event.eventTime || Date.now()),          // Unix epoch milliseconds (integer)
+        action_source: "WEBSITE",                                  // required in v3
+        event_source_url: event.url,                               // include the click id in the URL when you have it
+        type: { tracking_type: event.trackingType },               // PAGE_VISIT, VIEW_CONTENT, SEARCH, ADD_TO_CART,
+                                                                   // ADD_TO_WISHLIST, PURCHASE, LEAD, SIGN_UP, CUSTOM
+        click_id: event.rdtCid,                                    // ?rdt_cid= landing-page param
+        metadata: {
+          conversion_id: event.conversionId,                       // dedup — same value as the pixel's conversionId
+          currency: event.currency,
+          value: event.value != null ? Number(event.value) : undefined, // double, base currency unit
+          item_count: event.itemCount,
+          products: event.products
+        },
+        user: {
+          email: hashed(normEmail(event.email)),
+          phone_number: hashed(normPhone(event.phone)),
+          external_id: hashed(event.externalId ? String(event.externalId).trim() : ""),
+          uuid: event.uuid,                                        // _rdt_uuid first-party cookie
+          ip_address: event.ip,
+          user_agent: event.userAgent,
+          screen_dimensions: event.screen,
+          aaid: event.aaid,
+          idfa: event.idfa,
+          // Limited Data Use (US state laws): replaces v2's opt_out. Mode is fixed; country/region optional.
+          ...(event.ldu ? { data_processing_options: { modes: ["LDU"], country: event.lduCountry, region: event.lduRegion } } : {})
+        }
+      }]
+    }
   };
 
   const r = await fetch(url, {
@@ -52,26 +78,30 @@ export async function sendRedditConversion(event) {
     headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  const data = await r.json();
-  if (!r.ok) throw new Error(`Reddit CAPI failed: ${JSON.stringify(data)}`);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Reddit CAPI failed ${r.status}: ${JSON.stringify(data)}`);
   return data;
 }
 
 export async function handleConversion(req, res) {
   try {
     const r = await sendRedditConversion({
-      eventType: req.body.event_type || "Purchase",
-      eventId: req.body.event_id,
-      eventTime: req.body.conversion_time,
+      trackingType: req.body.tracking_type || "PURCHASE",
+      conversionId: req.body.conversion_id || req.body.event_id,
+      eventTime: req.body.conversion_time_ms,
+      url: req.body.url,
       email: req.body.email,
+      phone: req.body.phone,
       externalId: req.body.external_id,
+      uuid: req.body.rdt_uuid,
       rdtCid: req.body.rdt_cid,
       ip: req.headers["x-forwarded-for"]?.split(",")[0] || req.socket?.remoteAddress,
       userAgent: req.headers["user-agent"],
       currency: req.body.currency,
       value: req.body.value,
-      quantity: req.body.quantity,
-      products: req.body.products
+      itemCount: req.body.item_count,
+      products: req.body.products,
+      ldu: req.body.ldu === true
     });
     return res.status(200).json({ ok: true, result: r });
   } catch (e) {

@@ -8,9 +8,14 @@
 #   X_ADS_ACCESS_TOKEN_SECRET
 #   X_ADS_ACCOUNT_ID
 #   X_ADS_PIXEL_ID
+#   X_ADS_EVENT_ID      the Events Manager event id (e.g. tw-xxxx-yyyy) — fixed per conversion TYPE
+#
+# Dedup: conversion_id = the same per-occurrence key the pixel sends as conversion_id.
+# Reference: https://docs.x.com/x-ads-api/measurement/web-conversions
 
 import hashlib
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -20,8 +25,18 @@ from requests_oauthlib import OAuth1
 API_BASE = "https://ads-api.x.com/12"
 
 
-def sha256(s: str) -> str:
-    return hashlib.sha256((s or "").strip().lower().encode("utf-8")).hexdigest()
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _hash_email(email: str) -> str:
+    return _sha256_hex(email.strip().lower())
+
+
+def _hash_phone(phone: str):
+    """X wants E.164 WITH the '+' before hashing ('+11234567890'). Without a country code, omit."""
+    p = re.sub(r"[^\d+]", "", phone)
+    return _sha256_hex(p) if p.startswith("+") else None
 
 
 def _auth() -> OAuth1:
@@ -35,7 +50,7 @@ def _auth() -> OAuth1:
 
 def send_x_conversion(
     *,
-    event_id: str | None,
+    conversion_id: str | None,
     value: float | None = None,
     currency: str | None = None,
     quantity: int | None = None,
@@ -45,7 +60,8 @@ def send_x_conversion(
     twclid: str | None = None,
     description: str | None = None,
 ) -> dict[str, Any]:
-    pixel_id = os.environ["X_ADS_PIXEL_ID"]   # {{PLACEHOLDER}}
+    pixel_id = os.environ["X_ADS_PIXEL_ID"]         # {{PLACEHOLDER}}
+    event_type_id = os.environ["X_ADS_EVENT_ID"]    # {{PLACEHOLDER}} conversion type, not the per-occurrence id
 
     if conversion_time is None:
         conversion_time = datetime.now(tz=timezone.utc).isoformat()
@@ -53,23 +69,24 @@ def send_x_conversion(
         conversion_time = datetime.fromtimestamp(conversion_time, tz=timezone.utc).isoformat()
 
     identifiers = []
-    if email: identifiers.append({"hashed_email": sha256(email)})
-    if phone: identifiers.append({"hashed_phone_number": sha256(phone)})
     if twclid: identifiers.append({"twclid": twclid})
+    if email: identifiers.append({"hashed_email": _hash_email(email)})
+    if phone and _hash_phone(phone): identifiers.append({"hashed_phone_number": _hash_phone(phone)})
 
     body = {
         "conversions": [{
             "conversion_time": conversion_time,
-            "event_id": event_id,
+            "event_id": event_type_id,
             "identifiers": identifiers,
             "number_items": quantity,
-            "price_micro": int(round(value * 1_000_000)) if value else None,
-            "currency": currency,
-            "conversion_id": event_id,
+            "value": f"{float(value):.2f}" if value is not None else None,  # string, e.g. "20.00"
+            "price_currency": currency,
+            "conversion_id": conversion_id,  # dedup key shared with the pixel
             "description": description,
         }]
     }
 
+    body["conversions"] = [{k: v for k, v in c.items() if v is not None} for c in body["conversions"]]
     r = requests.post(f"{API_BASE}/measurement/conversions/{pixel_id}", auth=_auth(), json=body, timeout=5)
     r.raise_for_status()
     return r.json()
@@ -77,7 +94,7 @@ def send_x_conversion(
 
 def handle_conversion(payload: dict) -> dict:
     return send_x_conversion(
-        event_id=payload.get("event_id"),
+        conversion_id=payload.get("conversion_id") or payload.get("event_id"),
         value=payload.get("value"),
         currency=payload.get("currency"),
         quantity=payload.get("quantity"),

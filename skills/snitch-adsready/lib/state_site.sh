@@ -1,5 +1,5 @@
 # lib/state_site.sh — universal site-side audit.
-# Fetches a URL once, parses it for ALL 10 platforms' pixel signals + consent +
+# Fetches a URL once, parses it for ALL 11 platforms' pixel signals + consent +
 # structured data + companion files (robots.txt, sitemap.xml, ads.txt,
 # app-ads.txt, security.txt). Slices: digest|html|headers|pixels|
 # consent|structured-data|robots|sitemap|ads-txt|full
@@ -207,7 +207,7 @@ _ss_extract_snapchat() {
 
 _ss_extract_apple() {
   local html="$1"
-  # Apple Search Ads itself doesn't have a web pixel — surface the iOS hint via
+  # Apple Ads itself doesn't have a web pixel — surface the iOS hint via
   # the apple-itunes-app meta tag (which links to an App Store id).
   local app_ids
   app_ids="$(printf '%s' "$html" \
@@ -218,7 +218,32 @@ _ss_extract_apple() {
   local detected="false"
   [[ "$ids_json" != "[]" ]] && detected="true"
   jq -n --argjson detected "$detected" --argjson ids "$ids_json" \
-    '{platform:"apple", detected:$detected, ids:$ids, note:"Apple Search Ads is iOS-only; web tag is the apple-itunes-app meta link to an App Store id."}'
+    '{platform:"apple", detected:$detected, ids:$ids, note:"Apple Ads (App Store) is iOS-only; web tag is the apple-itunes-app meta link to an App Store id."}'
+}
+
+_ss_extract_openai() {
+  local html="$1"
+  # OpenAI (ChatGPT ads) Measurement Pixel: oaiq("init", { pixelId: "…" }) loading
+  # bzrcdn.openai.com/sdk/oaiq.min.js, or the no-JS image tag bzr.openai.com/v1/sdk/events?pid=….
+  local ids lib img
+  ids="$(printf '%s' "$html" \
+    | grep -E -o "oaiq\([[:space:]]*['\"]init['\"][[:space:]]*,[[:space:]]*\{[^}]*pixelId[[:space:]]*:[[:space:]]*['\"][A-Za-z0-9_-]+['\"]" 2>/dev/null \
+    | sed -E "s/.*pixelId[[:space:]]*:[[:space:]]*['\"]([A-Za-z0-9_-]+)['\"].*/\1/" | sort -u || true)"
+  img="$(printf '%s' "$html" | grep -E -o 'bzr\.openai\.com/v1/sdk/events\?pid=[A-Za-z0-9_-]+' 2>/dev/null \
+    | sed -E 's/.*pid=//' | sort -u || true)"
+  lib="$(printf '%s' "$html" | grep -E -c 'bzrcdn\.openai\.com/sdk/oaiq' 2>/dev/null || true)"
+  local all=""
+  [[ -n "$ids" ]] && all+="${ids}"$'\n'
+  [[ -n "$img" ]] && all+="${img}"$'\n'
+  local ids_json="[]"
+  [[ -n "$all" ]] && ids_json="$(printf '%s' "$all" | grep -v '^$' | sort -u | jq -R . | jq -s .)"
+  local consent_first="false"
+  printf '%s' "$html" | grep -E -q "oaiq\([[:space:]]*['\"]consent['\"][[:space:]]*,[[:space:]]*false" 2>/dev/null && consent_first="true"
+  local detected="false"
+  if [[ "$ids_json" != "[]" || "${lib:-0}" -gt 0 ]]; then detected="true"; fi
+  jq -n --argjson detected "$detected" --argjson ids "$ids_json" --argjson consent_false "$consent_first" \
+    '{platform:"openai", detected:$detected, ids:$ids, consent_false_call:$consent_false,
+      note:"The Pixel defaults consent to true; consent_false_call reports whether oaiq(\"consent\", false) appears in the served HTML (initial HTML only — a CMP may set it at runtime)."}'
 }
 
 # --- lead-capture extractor (call tracking + offline-conversion readiness) ---
@@ -432,7 +457,11 @@ _ss_fetch_text() {
 # Whole-site "Disallow: /" only; path-level rules are not evaluated.
 _ss_robots_agent_status() {
   local body="$1" agent="$2"
-  printf '%s\n' "$body" | awk -v agent="$(printf '%s' "$agent" | tr '[:upper:]' '[:lower:]')" '
+  # AdsBot-Google / AdsBot-Google-Mobile ignore the `*` group: only a rule that
+  # names them can block them (developers.google.com/search/docs/crawling-indexing/google-special-case-crawlers).
+  local ignores_star=0
+  case "$agent" in AdsBot-Google|AdsBot-Google-Mobile) ignores_star=1 ;; esac
+  printf '%s\n' "$body" | awk -v ignores_star="$ignores_star" -v agent="$(printf '%s' "$agent" | tr '[:upper:]' '[:lower:]')" '
     {
       line=$0; sub(/\r$/,"",line); sub(/#.*/,"",line)
       l=tolower(line); gsub(/^[ \t]+/,"",l); gsub(/[ \t]+$/,"",l)
@@ -458,7 +487,7 @@ _ss_robots_agent_status() {
       if (spec_seen) {
         if (spec_block && !spec_allow) { print "blocked" } else { print "allowed" }
       } else {
-        if (star_block) { print "blocked-by-default" } else { print "allowed-by-default" }
+        if (star_block && !ignores_star) { print "blocked-by-default" } else { print "allowed-by-default" }
       }
     }'
 }
@@ -470,13 +499,14 @@ _ss_companion_robots() {
   local code="$(_ss_last_status)"
   local present="false"
   [[ "$code" =~ ^2 ]] && present="true"
-  # Per-agent verdicts: ad-platform crawlers (blocking these breaks ad review /
-  # dynamic ads) and AI crawlers (blocking OAI-SearchBot removes the site from
-  # ChatGPT answers and its contextual ad surface; GPTBot is training-only).
+  # Per-agent verdicts: ad / feed crawlers (blocking these breaks ad review,
+  # Shopping and dynamic ads — OAI-AdsBot is required for ChatGPT ads) and AI
+  # crawlers (OAI-SearchBot governs ChatGPT search and product discovery;
+  # GPTBot, Google-Extended and Applebot-Extended are training controls).
   local crawler_access="{}"
   if [[ "$present" == "true" && -n "$body" ]]; then
     local a s
-    crawler_access="$(for a in AdsBot-Google AdIdxBot bingbot facebookexternalhit Applebot \
+    crawler_access="$(for a in AdsBot-Google AdsBot-Google-Mobile Storebot-Google AdIdxBot bingbot facebookexternalhit Applebot OAI-AdsBot \
                                GPTBot OAI-SearchBot ChatGPT-User PerplexityBot ClaudeBot Google-Extended Applebot-Extended; do
       s="$(_ss_robots_agent_status "$body" "$a")"
       jq -n --arg a "$a" --arg s "$s" '{($a): $s}'
@@ -486,7 +516,7 @@ _ss_companion_robots() {
     --argjson crawler_access "$crawler_access" \
     '{present:$present, status:($status|tonumber? // 0),
       crawler_access:$crawler_access,
-      crawler_access_note:"whole-site Disallow heuristic; path-level rules not evaluated. First 5 agents are ad/presence crawlers (Applebot governs Siri, Spotlight, and Apple Maps web enrichment); the rest are AI crawlers (OAI-SearchBot governs ChatGPT search visibility; GPTBot and Applebot-Extended are training-only opt-outs).",
+      crawler_access_note:"whole-site Disallow heuristic; path-level rules and CDN/WAF blocks are not evaluated (a clean robots.txt does not prove an agent gets through). First 8 agents are ad / feed / presence crawlers: AdsBot-Google(-Mobile) ignore the * group so only a named rule blocks them; Storebot-Google crawls for Shopping; OAI-AdsBot is required for ChatGPT ads (OpenAI also requires letting it through firewalls); Applebot governs Siri, Spotlight and Apple Maps web enrichment. The rest are AI crawlers: OAI-SearchBot governs ChatGPT search and product discovery; ChatGPT-User is user-triggered and may not follow robots.txt; GPTBot, Google-Extended and Applebot-Extended are training controls (Google-Extended also governs Gemini-app grounding) — never an ads Finding.",
       body:$body}'
 }
 
@@ -573,7 +603,7 @@ _ss_parse_security_headers() {
     }'
 }
 
-# --- builder: pixel matrix (all 10 platforms) ---
+# --- builder: pixel matrix (all 11 platforms) ---
 
 _ss_build_pixel_matrix() {
   local html="$1"
@@ -588,10 +618,11 @@ _ss_build_pixel_matrix() {
     --argjson reddit    "$(_ss_extract_reddit    "$html")" \
     --argjson snapchat  "$(_ss_extract_snapchat  "$html")" \
     --argjson apple     "$(_ss_extract_apple     "$html")" \
+    --argjson openai    "$(_ss_extract_openai    "$html")" \
     '{
       google: $google, meta: $meta, microsoft: $microsoft, linkedin: $linkedin,
       tiktok: $tiktok, x: $x, pinterest: $pinterest, reddit: $reddit,
-      snapchat: $snapchat, apple: $apple
+      snapchat: $snapchat, apple: $apple, openai: $openai
     }'
 }
 

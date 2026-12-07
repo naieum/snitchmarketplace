@@ -16,8 +16,9 @@ Catalog for `recommend lighthouse-runner`. Synthetic CWV + Lighthouse audits in 
 
 - **Pricing**: Free.
 - **URL**: https://github.com/GoogleChrome/lighthouse
-- **Install**: `npm i -g lighthouse`
+- **Install**: `npm i -g lighthouse` — Lighthouse 13.x (13.7.0 as of 2026-12) needs Node ≥ 22.19.
 - **Pros**: Local control. Full audit JSON. Same engine PSI uses.
+- **Lighthouse 13 audit ids**: many performance audits were consolidated into `*-insight` audits (e.g. `render-blocking-resources` → `render-blocking-insight`, `third-party-summary` → `third-parties-insight`, `uses-long-cache-ttl` → `use-cache-insight`) and some legacy audits were removed. Scripts or CI budgets that read old audit ids silently get nothing — re-map them. The PWA category is gone.
 - **Cons**: Single-machine results vary; aggregate with multiple runs. No field data.
 - **Best for**: Per-PR CI checks; local audits.
 
@@ -40,16 +41,16 @@ GitHub Actions sample:
 
 ## Calibre
 
-- **Pricing**: ~$83-416/mo (Solo to Team).
+- **Pricing**: tiered up to $1,500/mo (Company, paid yearly). Check current pricing: https://calibreapp.com/pricing
 - **URL**: https://calibreapp.com/
-- **Install**: Sign up; CLI: `npm i -g @calibre/cli`; `calibre snapshot create`.
+- **Install**: Sign up; CLI: `npm i -g calibre` (the package is `calibre`; there is no `@calibre/cli`).
 - **Pros**: Field + lab combined. Slack/PR integrations. Excellent budgets/alerts.
 - **Cons**: Pricier than self-hosted.
 - **Best for**: Mid-market with performance as a KPI.
 
 ## SpeedCurve
 
-- **Pricing**: ~$114-1100/mo (Lite to Pro).
+- **Pricing**: check current pricing: https://www.speedcurve.com/pricing/
 - **URL**: https://www.speedcurve.com/
 - **Install**: Sign up; CLI for synthetic + LUX RUM beacon for field.
 - **Pros**: Best-in-class waterfall + filmstrip UI. Filmstrip diff between deploys. RUM + synthetic.
@@ -58,7 +59,7 @@ GitHub Actions sample:
 
 ## DebugBear
 
-- **Pricing**: ~$60-210/mo (Solo to Team).
+- **Pricing**: check current pricing: https://www.debugbear.com/pricing
 - **URL**: https://www.debugbear.com/
 - **Install**: Sign up; CLI for CI; pixel beacon for RUM.
 - **Pros**: Strong INP analysis. Good price-feature ratio. Real-user CrUX integration.
@@ -78,4 +79,5 @@ For a SaaS marketing site or small ecommerce shop, the free path is fine.
 ## See also
 
 - `06-core-web-vitals.md` — CWV targets + fixes.
+- Lighthouse audits → insights: https://developer.chrome.com/blog/moving-lighthouse-to-insights
 - `30-recipes.md`, "Run `score` in CI" — the three-line step, for a runner that already has the skill.

@@ -70,7 +70,7 @@ Mutating tools — use these and only these:
 - `fetch_url_headers <url>` — HEAD + headers via `-I -L`.
 - Per-capability helpers (used to decide which tool calls to attempt):
   - `has_psi_api_key`, `has_lighthouse_cli`, `has_ga4_auth`, `has_gsc_auth`
-  - `has_google_ads_api`, `has_meta_marketing_api`, `has_microsoft_ads_api`, `has_linkedin_ads_api`, `has_tiktok_marketing_api`, `has_x_ads_api`, `has_pinterest_ads_api`, `has_reddit_ads_api`, `has_snapchat_marketing_api`, `has_apple_search_ads_api`
+  - `has_google_ads_api`, `has_meta_marketing_api`, `has_microsoft_ads_api`, `has_linkedin_ads_api`, `has_tiktok_marketing_api`, `has_x_ads_api`, `has_pinterest_ads_api`, `has_reddit_ads_api`, `has_snapchat_marketing_api`, `has_apple_ads_api`, `has_openai_ads_api`
 - Each platform helper in `lib/platforms/<name>.sh` is responsible for its own request signing and emits its own `{locked:"<platform>-api"}` envelope when its env vars are missing.
 
 ## Capability gating

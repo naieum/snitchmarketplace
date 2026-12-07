@@ -156,8 +156,8 @@ has_gsc_auth()            { [[ -n "${GOOGLE_GSC_AUTH:-}" ]]; }
 
 # Per-platform Marketing API auth.
 has_google_ads_api() {
-  [[ -n "${GOOGLE_ADS_DEVELOPER_TOKEN:-}" \
-     && -n "${GOOGLE_ADS_REFRESH_TOKEN:-}" \
+  # No developer token: sunset 2026-09-09; access level lives on the Cloud project.
+  [[ -n "${GOOGLE_ADS_REFRESH_TOKEN:-}" \
      && -n "${GOOGLE_ADS_CLIENT_ID:-}" \
      && -n "${GOOGLE_ADS_CLIENT_SECRET:-}" ]]
 }
@@ -189,14 +189,19 @@ has_reddit_ads_api() {
 has_snapchat_marketing_api() {
   [[ -n "${SNAPCHAT_ADS_ACCESS_TOKEN:-${SNAPCHAT_ACCESS_TOKEN:-}}" ]]
 }
-has_apple_search_ads_api() {
-  # Apple uses JWT with a private-key file. The four names below are exactly
-  # what lib/platforms/apple.sh reads — TEAM_ID doubles as the client_id, and
-  # ORG_ID scopes the token, so both are required.
-  [[ -n "${APPLE_SEARCH_ADS_PRIVATE_KEY:-}" \
-     && -n "${APPLE_SEARCH_ADS_KEY_ID:-}" \
-     && -n "${APPLE_SEARCH_ADS_TEAM_ID:-}" \
-     && -n "${APPLE_SEARCH_ADS_ORG_ID:-}" ]]
+has_apple_ads_api() {
+  # Apple Ads Platform API: client-secret JWT signed with an EC P-256 key file.
+  # The four names below are exactly what lib/platforms/apple.sh requires;
+  # clientId and teamId are separate values. APPLE_ADS_AD_ACCOUNT_ID is optional.
+  [[ -n "${APPLE_ADS_PRIVATE_KEY:-}" \
+     && -n "${APPLE_ADS_CLIENT_ID:-}" \
+     && -n "${APPLE_ADS_TEAM_ID:-}" \
+     && -n "${APPLE_ADS_KEY_ID:-}" ]]
+}
+
+has_openai_ads_api() {
+  # The Advertiser API key only — never the general OPENAI_API_KEY.
+  [[ -n "${OPENAI_ADS_API_KEY:-}" ]]
 }
 
 # Map a capability name to its has_* function.
@@ -217,7 +222,8 @@ capability_present() {
     pinterest-api)  has_pinterest_ads_api ;;
     reddit-api)     has_reddit_ads_api ;;
     snapchat-api)   has_snapchat_marketing_api ;;
-    apple-api)      has_apple_search_ads_api ;;
+    apple-api)      has_apple_ads_api ;;
+    openai-api)     has_openai_ads_api ;;
     *) return 1 ;;
   esac
 }
@@ -268,7 +274,7 @@ doctor_run() {
 
   log_subsection "per-platform Marketing API auth (all optional)"
   local p
-  for p in google meta microsoft linkedin tiktok x pinterest reddit snapchat apple; do
+  for p in google meta microsoft linkedin tiktok x pinterest reddit snapchat apple openai; do
     if capability_present "${p}-api"; then
       log_ok "doctor" "platform-${p}" "${p} Marketing API auth detected."
     else

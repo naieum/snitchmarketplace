@@ -75,7 +75,7 @@ Static-first output gives near-perfect LCP / CLS by default. Watch for:
 
 ## CSP
 
-Per-request nonces in middleware (Astro 4+). CSP headers via integration or hosting layer (Pages `_headers`, Vercel `vercel.json`).
+Astro 6 ships a built-in, hash-based CSP: `security: { csp: true }` in `astro.config` (added in astro@6.0.0), with extra directives for pixel hosts in its config object. Hashes keep static pages static. On older Astro, set CSP headers at the hosting layer (Pages `_headers`, Vercel `vercel.json`). Source: https://docs.astro.build/en/reference/configuration-reference/#securitycsp
 
 ## Verification
 

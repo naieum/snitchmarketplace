@@ -32,7 +32,7 @@
       "pros": [
         "Self-serve, no sales call",
         "Auto-scans cookies and renders descriptions",
-        "Built-in IAB TCF v2.2 + Consent Mode v2 + Google certified"
+        "Built-in IAB TCF + Consent Mode v2; Google-certified CMP partner (required only for publishers serving personalized ads in the EEA/UK/CH)"
       ],
       "cons": [
         "Auto-blocking can break edge cases (canvas trackers, async iframes); occasional manual exemption needed",
@@ -124,65 +124,65 @@
       ],
       "recommended_for": [
         "mid-market with formal privacy program",
-        "B2B SaaS with US-state law scope (CO, CT, VA, etc.)"
+        "B2B SaaS with multi-state US scope (GPC handling across the signal states)"
       ]
     }
   ],
   "gtm-server": [
     {
-      "name": "Google Cloud App Engine",
+      "name": "Google Cloud Run (Google-recommended)",
       "vendor": "Google",
-      "pricing": "Pay-per-use; budget ~$40-120/mo for a small to mid traffic site (F1 \u2192 F4 instance class)",
-      "url": "https://developers.google.com/tag-platform/tag-manager/server-side/manual-setup-guide",
-      "install_command": "Run Google's deployment script in Cloud Shell \u2014 provisions App Engine + GTM container",
+      "pricing": "Google estimates about $45 per server per month (1 vCPU, 0.5 GB, CPU always allocated) and recommends at least 2 servers; autoscaling 2-10 servers handles roughly 35-350 requests/sec",
+      "url": "https://developers.google.com/tag-platform/tag-manager/server-side/cloud-run-setup-guide",
+      "install_command": "Tag Manager \u2192 Admin \u2192 Container settings \u2192 automatically provision a tagging server (creates Cloud Run), or deploy Google's tagging-server image to Cloud Run by hand; then map a same-origin path (example.com/metrics) through your CDN or load balancer",
       "pros": [
-        "Canonical Google-recommended path",
-        "First-party domain via custom subdomain (sgtm.example.com)",
-        "Same auth surface as your other GCP usage"
+        "Google's recommended deployment option",
+        "Autoscaling; Google documents sizing and cost",
+        "Same-origin serving gives server-set first-party cookies"
       ],
       "cons": [
         "GCP billing setup required",
-        "Cold starts on F1 \u2014 bump instance class for production"
+        "Always-allocated CPU is billed whether or not traffic arrives"
       ],
       "recommended_for": [
         "teams already on GCP",
-        "advertisers running heavy Google Ads + GA4 setups"
+        "advertisers running several platforms whose events should be relayed and scrubbed in one place"
       ]
     },
     {
-      "name": "Cloudflare Workers (custom)",
-      "vendor": "Cloudflare",
-      "pricing": "Free tier covers ~100k requests/day; Workers Paid $5/mo for 10M; sgtm container itself runs on Workers via cf-sgtm or rolling-your-own adapter",
-      "url": "https://github.com/gtm-server/cloudflare-worker",
-      "install_command": "Deploy a community sgtm-on-Workers template via wrangler; set GTM container ID + preview URL as secrets",
+      "name": "Google tag gateway for advertisers (not an sGTM host)",
+      "vendor": "Google + your CDN",
+      "pricing": "Free on Cloudflare (gateway requests don't count toward other Cloudflare billing); other CDNs bill their normal request/egress rates",
+      "url": "https://developers.google.com/tag-platform/tag-manager/gateway",
+      "install_command": "Tag Manager / Google tag settings \u2192 Google tag gateway \u2192 pick the CDN integration (Cloudflare one-click; Akamai, Fastly, Google Cloud Load Balancer, Amazon CloudFront guides) and a measurement path; verify hits go to the path in Tag Assistant",
       "pros": [
-        "Edge-local; lowest tracking latency for global traffic",
-        "Cheap at scale",
-        "Same domain as the site (no third-party cookie issues)"
+        "First-party serving of the Google tag with no server to run",
+        "No change to tag code on the page",
+        "Combines with sGTM later"
       ],
       "cons": [
-        "Community-maintained, not Google-supported \u2014 verify each Workers update against the GTM tag template you use",
-        "Some tags depend on GTM features not yet ported to Workers"
+        "Google tag only \u2014 does not relay Meta, TikTok or other vendors",
+        "Not a server container: no server-side transforms or PII scrubbing"
       ],
       "recommended_for": [
-        "Cloudflare-native stacks",
-        "high-volume sites where App Engine bills hurt"
+        "Google-only measurement stacks",
+        "sites on Cloudflare or another supported CDN"
       ]
     },
     {
       "name": "Stape.io",
       "vendor": "Stape Inc.",
-      "pricing": "Free starter; paid from ~$20/mo (Basic) up to ~$300/mo (Custom) by traffic + features",
-      "url": "https://stape.io/",
-      "install_command": "Sign up; paste your GTM container ID; Stape provisions the sGTM endpoint and DNS",
+      "pricing": "Free up to 10K requests/mo; Pro $20/mo (up to 500K requests); Enterprise $200/mo (up to 20M); annual billing ~20% less \u2014 check current pricing",
+      "url": "https://stape.io/price",
+      "install_command": "Sign up; paste your GTM server container config; Stape provisions the endpoint and custom domain",
       "pros": [
         "Zero-DevOps server-side GTM in minutes",
-        "Geographically distributed (US + EU + AU + others)",
-        "Pre-built Stape Power-Ups for Meta CAPI, TikTok Events, etc."
+        "Multi-region hosting",
+        "Pre-built templates for Meta CAPI, TikTok Events, etc."
       ],
       "cons": [
         "Vendor lock-in; you don't own the container host",
-        "Cost grows fast at high request volumes"
+        "Cost grows with request volume"
       ],
       "recommended_for": [
         "small/mid teams without a DevOps function",
@@ -190,40 +190,21 @@
       ]
     },
     {
-      "name": "Vercel (custom function)",
-      "vendor": "Vercel",
-      "pricing": "Hobby + Pro tiers; sgtm requires Pro for production traffic; ~$20/mo Pro + function compute",
-      "url": "https://vercel.com/templates",
-      "install_command": "Custom \u2014 deploy the Google sGTM container on Vercel as a long-running function (more friction than App Engine)",
+      "name": "Any container host (manual setup)",
+      "vendor": "Google image, your infrastructure",
+      "pricing": "Your host's container pricing",
+      "url": "https://developers.google.com/tag-platform/tag-manager/server-side/manual-setup-guide",
+      "install_command": "Run Google's tagging-server and preview-server images on your container platform (e.g. Amazon ECS Express Mode, Kubernetes); AWS App Runner closed to new customers on 2026-04-30",
       "pros": [
-        "Same vendor as the marketing site for many teams",
-        "Edge functions reduce latency"
+        "Runs where the rest of your stack runs",
+        "Full control of networking and logs"
       ],
       "cons": [
-        "Not a first-class sGTM target; you maintain the bridge",
-        "Function timeouts can clip slow tag fires"
+        "You operate scaling, upgrades and the preview server",
+        "No Google-provisioned path"
       ],
       "recommended_for": [
-        "Vercel-native stacks where ops simplification > raw compatibility"
-      ]
-    },
-    {
-      "name": "AWS App Runner",
-      "vendor": "Amazon Web Services",
-      "pricing": "~$25-150/mo for typical sgtm load (1 vCPU / 2GB)",
-      "url": "https://aws.amazon.com/apprunner/",
-      "install_command": "Push the sgtm container image to ECR, then create an App Runner service pointing at it",
-      "pros": [
-        "Container-native; same image App Engine uses",
-        "Auto-scaling with predictable bill"
-      ],
-      "cons": [
-        "More setup than App Engine; no Google-published deployment script",
-        "VPC + IAM setup if you want private networking"
-      ],
-      "recommended_for": [
-        "AWS-native stacks",
-        "teams that want ECS-class control without the EKS complexity"
+        "AWS- or Kubernetes-native teams with DevOps capacity"
       ]
     }
   ],
@@ -231,18 +212,19 @@
     "google": {
       "node": [
         {
-          "name": "google-ads-api (NPM)",
+          "name": "google-ads-api (NPM, community \u2014 Opteo)",
           "url": "https://www.npmjs.com/package/google-ads-api",
           "install_command": "npm i google-ads-api",
           "pros": [
             "Typed",
-            "Active maintenance"
+            "Actively maintained"
           ],
           "cons": [
-            "Wraps the full Ads API; heavier than Measurement Protocol alone"
+            "Community package, not published by Google",
+            "Offline conversions / EC for leads built after 2026-06-15 must use the Data Manager API, not this client's UploadClickConversions"
           ],
           "recommended_for": [
-            "Google Ads Enhanced Conversions, offline conversions, audience uploads"
+            "Google Ads API reporting and management from Node"
           ]
         },
         {
@@ -274,7 +256,7 @@
             "Larger dependency footprint"
           ],
           "recommended_for": [
-            "Enhanced Conversions, offline imports"
+            "Google Ads API reporting and management; offline conversions now go through the Data Manager API (POST https://datamanager.googleapis.com/v1/events:ingest)"
           ]
         },
         {
@@ -309,6 +291,36 @@
           "recommended_for": [
             "full Marketing API + CAPI integration"
           ]
+        },
+        {
+          "name": "Conversions API Parameter Builder (Meta, open source)",
+          "url": "https://github.com/facebook/capi-param-builder",
+          "install_command": "npm i meta-capi-param-builder-clientjs (browser) and npm i capi-param-builder-nodejs (server); also ships for PHP, Java, Python, Ruby",
+          "pros": [
+            "Builds fbc / fbp / client IP correctly and normalizes PII before hashing",
+            "Bundled in the Meta Business SDK from v26"
+          ],
+          "cons": [
+            "Use processRequestFromContext \u2014 processRequest is deprecated"
+          ],
+          "recommended_for": [
+            "hand-rolled CAPI that needs Meta's own fbc/fbp handling"
+          ]
+        },
+        {
+          "name": "Conversions API with Meta (Events Manager setup, no code)",
+          "url": "https://developers.facebook.com/docs/marketing-api/conversions-api",
+          "install_command": "Events Manager \u2192 your Pixel \u2192 Settings \u2192 set up Conversions API through Meta (needs the Pixel already installed)",
+          "pros": [
+            "No server code",
+            "Meta handles event pairing with the Pixel"
+          ],
+          "cons": [
+            "Less control over which server events are sent and enriched"
+          ],
+          "recommended_for": [
+            "small sites without a backend team"
+          ]
         }
       ],
       "python": [
@@ -331,17 +343,18 @@
     "microsoft": {
       "node": [
         {
-          "name": "Bing Ads SDK for JS (community)",
-          "url": "https://learn.microsoft.com/en-us/advertising/guides/sdks",
-          "install_command": "npm i bing-ads-node-sdk",
+          "name": "Direct fetch + REST",
+          "url": "https://learn.microsoft.com/en-us/advertising/guides/uet-conversion-api-integration",
+          "install_command": "Use built-in fetch: UET Conversions API (POST https://capi.uet.microsoft.com/v1/{tagId}/events) or Campaign Management v13 REST OfflineConversions/Apply",
           "pros": [
-            "Wraps SOAP API"
+            "No dependency",
+            "REST is Microsoft's target API (SOAP deprecated after 2027-01-31)"
           ],
           "cons": [
-            "No first-party Node SDK; offline conversions usually done via CSV upload to UI"
+            "No maintained Node SDK \u2014 you write auth refresh and retries"
           ],
           "recommended_for": [
-            "UET offline conversion uploads when you have a server-side store"
+            "server-side UET conversions and offline conversion uploads"
           ]
         }
       ],
@@ -354,7 +367,7 @@
             "Microsoft official"
           ],
           "cons": [
-            "SOAP-based"
+            "SOAP-based; Microsoft supports SOAP through 2027-01-31, then deprecates it in favor of v13 REST"
           ],
           "recommended_for": [
             "offline conversion CSV imports"
@@ -367,12 +380,12 @@
         {
           "name": "Direct fetch + REST",
           "url": "https://learn.microsoft.com/en-us/linkedin/marketing/integrations/ads-reporting/conversions-api",
-          "install_command": "Use built-in fetch; no SDK published",
+          "install_command": "Use built-in fetch; LinkedIn's linkedin-api-client (npm) has had no release since 2023",
           "pros": [
             "No dependency"
           ],
           "cons": [
-            "You write the HMAC + retry logic yourself"
+            "You write token refresh and retry logic yourself"
           ],
           "recommended_for": [
             "LinkedIn CAPI direct integration"
@@ -381,14 +394,14 @@
       ],
       "python": [
         {
-          "name": "linkedin-api-python-client (community)",
+          "name": "linkedin-api-client (PyPI, LinkedIn-published)",
           "url": "https://github.com/linkedin-developers/linkedin-api-python-client",
           "install_command": "pip install linkedin-api-client",
           "pros": [
             "LinkedIn-published client"
           ],
           "cons": [
-            "Coverage focused on UGC/Profile; CAPI is direct REST"
+            "Generic Rest.li client; last release 2023; CAPI is direct REST"
           ],
           "recommended_for": [
             "LinkedIn Marketing API; CAPI you'll likely call directly"
@@ -503,13 +516,13 @@
       "node": [
         {
           "name": "Direct fetch",
-          "url": "https://ads-api.reddit.com/docs/v3/",
+          "url": "https://ads-api.reddit.com/docs/v3/guides/programs/capi/direct-integration",
           "install_command": "Use built-in fetch",
           "pros": [
             "No SDK overhead"
           ],
           "cons": [
-            "Manual auth"
+            "Conversions API is v3; authenticate with a conversion access token from Events Manager"
           ],
           "recommended_for": [
             "Reddit CAPI"
@@ -519,13 +532,13 @@
       "python": [
         {
           "name": "Direct requests",
-          "url": "https://ads-api.reddit.com/docs/v3/",
+          "url": "https://ads-api.reddit.com/docs/v3/guides/programs/capi/direct-integration",
           "install_command": "pip install requests",
           "pros": [
             "No SDK overhead"
           ],
           "cons": [
-            "Manual auth"
+            "Conversions API is v3; authenticate with a conversion access token from Events Manager"
           ],
           "recommended_for": [
             "Reddit CAPI"
@@ -537,13 +550,13 @@
       "node": [
         {
           "name": "Direct fetch",
-          "url": "https://marketingapi.snapchat.com/docs/conversion.html",
+          "url": "https://developers.snap.com/api/marketing-api/Conversions-API/UsingTheAPI",
           "install_command": "Use built-in fetch",
           "pros": [
             "No SDK overhead"
           ],
           "cons": [
-            "Manual hashing"
+            "Manual hashing; token goes in ?access_token= (Business Details \u2192 Conversions API Tokens; does not expire \u2014 rotate it yourself)"
           ],
           "recommended_for": [
             "Snap Conversions API v3"
@@ -553,13 +566,13 @@
       "python": [
         {
           "name": "Direct requests",
-          "url": "https://marketingapi.snapchat.com/docs/conversion.html",
+          "url": "https://developers.snap.com/api/marketing-api/Conversions-API/UsingTheAPI",
           "install_command": "pip install requests",
           "pros": [
             "No SDK overhead"
           ],
           "cons": [
-            "Manual hashing"
+            "Manual hashing; token goes in ?access_token= (Business Details \u2192 Conversions API Tokens; does not expire \u2014 rotate it yourself)"
           ],
           "recommended_for": [
             "Snap Conversions API v3"
@@ -578,10 +591,11 @@
             "Edge-runtime compatible"
           ],
           "cons": [
-            "Apple's auth flow is JWT-then-token-exchange; you wire the rest"
+            "Apple's auth flow is JWT-then-token-exchange; you wire the rest",
+            "Apple's openssl command makes a SEC1 key that importPKCS8 rejects \u2014 use crypto.createPrivateKey(pem) or convert with openssl pkcs8 -topk8"
           ],
           "recommended_for": [
-            "Apple Search Ads API JWT auth"
+            "Apple Ads Platform API JWT auth (api.ads.apple.com/v1; the Campaign Management API sunsets 2027-01-26)"
           ]
         }
       ],
@@ -597,7 +611,42 @@
             "Token-exchange step is your code"
           ],
           "recommended_for": [
-            "Apple Search Ads API JWT auth"
+            "Apple Ads Platform API JWT auth (api.ads.apple.com/v1; the Campaign Management API sunsets 2027-01-26)"
+          ]
+        }
+      ]
+    },
+    "openai": {
+      "node": [
+        {
+          "name": "Direct fetch + REST",
+          "url": "https://developers.openai.com/ads/conversions-api",
+          "install_command": "Use built-in fetch: POST https://bzr.openai.com/v1/events?pid=<PIXEL-ID> with Authorization: Bearer <Conversions API key>",
+          "pros": [
+            "No dependency",
+            "Batches up to 1,000 events"
+          ],
+          "cons": [
+            "No SDK; a single bad event fails the whole batch"
+          ],
+          "recommended_for": [
+            "ChatGPT ads server-side conversions, deduplicated with the pixel's event_id"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "name": "requests",
+          "url": "https://developers.openai.com/ads/conversions-api",
+          "install_command": "pip install requests",
+          "pros": [
+            "No platform SDK needed"
+          ],
+          "cons": [
+            "You write hashing/normalization and retries"
+          ],
+          "recommended_for": [
+            "ChatGPT ads server-side conversions"
           ]
         }
       ]
@@ -609,7 +658,7 @@
       "vendor": "Google open-source",
       "pricing": "Free",
       "url": "https://github.com/GoogleChrome/lighthouse",
-      "install_command": "npm i -g lighthouse",
+      "install_command": "npm i -g lighthouse (Lighthouse 13.x needs Node >= 22.19; v13 renamed many perf audits to *-insight ids)",
       "pros": [
         "Local control; full audit JSON",
         "Runs in CI without external service",
@@ -645,9 +694,9 @@
     {
       "name": "Calibre",
       "vendor": "Calibre App Pty Ltd",
-      "pricing": "From ~$83/mo (Solo) to ~$416/mo (Team)",
+      "pricing": "Tiered up to $1,500/mo (Company, paid yearly). Check current pricing at https://calibreapp.com/pricing",
       "url": "https://calibreapp.com/",
-      "install_command": "Sign up; CLI: npm i -g @calibre/cli; calibre snapshot create",
+      "install_command": "Sign up; CLI: npm i -g calibre (the package is calibre, not @calibre/cli)",
       "pros": [
         "Field + lab data combined",
         "Slack/PR integrations",
@@ -663,7 +712,7 @@
     {
       "name": "SpeedCurve",
       "vendor": "SpeedCurve",
-      "pricing": "From ~$114/mo (Lite) to ~$1100/mo (Pro)",
+      "pricing": "Check current pricing at https://www.speedcurve.com/pricing/",
       "url": "https://www.speedcurve.com/",
       "install_command": "Sign up; CLI for synthetic + LUX RUM beacon for field",
       "pros": [
@@ -682,7 +731,7 @@
     {
       "name": "DebugBear",
       "vendor": "DebugBear Ltd",
-      "pricing": "From ~$60/mo (Solo) to ~$210/mo (Team)",
+      "pricing": "Check current pricing at https://www.debugbear.com/pricing",
       "url": "https://www.debugbear.com/",
       "install_command": "Sign up; CLI for CI; pixel beacon for RUM",
       "pros": [
@@ -704,7 +753,7 @@
       "vendor": "Google open-source",
       "pricing": "Free",
       "url": "https://github.com/GoogleChrome/web-vitals",
-      "install_command": "npm i web-vitals; ship a small beacon to GA4 / your endpoint",
+      "install_command": "npm i web-vitals; send value: delta + metric_id + navigationURL to GA4 (see references/recommendations/cwv-monitoring.md); pass {reportSoftNavs: true} for SPAs",
       "pros": [
         "Tiny library; no vendor",
         "Pipes into GA4 as events",
@@ -721,7 +770,7 @@
     {
       "name": "Vercel Speed Insights",
       "vendor": "Vercel",
-      "pricing": "$10/mo per project (Pro tier required); higher for high-traffic",
+      "pricing": "Free on every plan with a single Real Experience Score; per-metric CWV and Poor/country/element breakdowns need Speed Insights Plus \u2014 on Pro, events beyond the included amount bill at $0.65 per 10k. Check current pricing at https://vercel.com/docs/speed-insights/limits-and-pricing",
       "url": "https://vercel.com/docs/speed-insights",
       "install_command": "@vercel/speed-insights \u2014 npm i @vercel/speed-insights",
       "pros": [
@@ -757,7 +806,7 @@
     {
       "name": "Sentry Performance",
       "vendor": "Sentry",
-      "pricing": "Performance Monitoring from ~$26/mo (Team) up; transactions priced per-volume",
+      "pricing": "Team and Business tiers (Business $80/mo billed annually); tracing priced by spans (5M included). Check current pricing at https://sentry.io/pricing/",
       "url": "https://sentry.io/for/performance/",
       "install_command": "npm i @sentry/browser",
       "pros": [
@@ -775,7 +824,7 @@
     {
       "name": "Datadog RUM",
       "vendor": "Datadog",
-      "pricing": "From ~$1.50 per 1k sessions; min $15/mo",
+      "pricing": "RUM Measure from $0.15 per 1k sessions/month; RUM Investigate from $3 per 1k retained sessions (annual billing). Check current pricing at https://www.datadoghq.com/pricing/",
       "url": "https://www.datadoghq.com/product/real-user-monitoring/",
       "install_command": "@datadog/browser-rum \u2014 npm i @datadog/browser-rum",
       "pros": [

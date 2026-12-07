@@ -1,0 +1,95 @@
+# OpenAI (ChatGPT ads) Conversions API — Python stub.
+# POST https://bzr.openai.com/v1/events?pid=<PIXEL-ID>, Authorization: Bearer <Conversions API key>.
+# The Conversions API key (Ads Manager → Conversions tab) is NOT the Advertiser API key and NOT the general
+# OPENAI_API_KEY. Send from your server only.
+# Reference: https://developers.openai.com/ads/conversions-api
+#
+# Env vars (NEVER commit):
+#   OPENAI_PIXEL_ID              the data source's Pixel ID (same one the browser Pixel uses)
+#   OPENAI_CONVERSIONS_API_KEY   Conversions API key for the same ad account
+#
+# Dedup: reuse the browser Pixel's event_id as `id` (same Pixel ID + event name); the first event wins.
+# Pass `oppref` (landing URL param / __oppref cookie) and `obref` (__obref cookie, unhashed) yourself.
+# Adapt to Flask / FastAPI / Django.
+
+import hashlib
+import os
+import re
+import time
+
+import requests
+
+
+def _sha256_hex(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def _norm_email(email):
+    return email.strip().lower() if email else None
+
+
+def _norm_phone(phone):
+    """Digits with country code; drop whitespace ( ) . - , a leading '+', and leading zeros; 8–15 digits."""
+    if not phone:
+        return None
+    digits = re.sub(r"[\s().-]", "", phone).lstrip("+").lstrip("0")
+    return digits if re.fullmatch(r"\d{8,15}", digits) else None
+
+
+def send_openai_conversion(*, event_id: str, event_type: str, data: dict, source_url=None, timestamp_ms=None,
+                           action_source: str = "web", oppref=None, obref=None, email=None, phone=None,
+                           external_id=None, ip_address=None, user_agent=None, custom_event_name=None,
+                           validate_only: bool = False) -> dict:
+    pixel_id = os.environ["OPENAI_PIXEL_ID"]              # {{PLACEHOLDER}}
+    api_key = os.environ["OPENAI_CONVERSIONS_API_KEY"]    # {{PLACEHOLDER}}
+    if not event_id:
+        raise ValueError("event_id is required — reuse the Pixel's event_id so the pair dedupes")
+    ts = timestamp_ms or int(time.time() * 1000)
+    if time.time() * 1000 - ts > 7 * 24 * 3600 * 1000:
+        raise ValueError("timestamp_ms must be within the last 7 days")
+
+    em, ph = _norm_email(email), _norm_phone(phone)
+    user = {k: v for k, v in {
+        "emails_sha256": [_sha256_hex(em)] if em else None,
+        "phone_numbers_sha256": [_sha256_hex(ph)] if ph else None,
+        "external_ids_sha256": [_sha256_hex(str(external_id).strip())] if external_id else None,
+        "obref": obref,
+        "ip_address": ip_address,
+        "user_agent": user_agent,
+    }.items() if v}
+
+    event = {"id": str(event_id), "type": event_type, "timestamp_ms": ts, "action_source": action_source, "data": data}
+    if event_type == "custom":
+        event["custom_event_name"] = custom_event_name
+    if source_url:
+        event["source_url"] = source_url  # required when action_source is "web"
+    if oppref:
+        event["oppref"] = oppref          # pass unmodified
+    if user:
+        event["user"] = user
+
+    r = requests.post(
+        "https://bzr.openai.com/v1/events",
+        params={"pid": pixel_id},
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"validate_only": validate_only, "events": [event]},  # <= 1,000 per batch; one bad event fails the batch
+        timeout=5,
+    )
+    r.raise_for_status()
+    return {"ok": True}
+
+
+# Call after the order commits, only for visitors whose measurement consent your CMP recorded.
+def handle_conversion(payload: dict, ip_address=None, user_agent=None) -> dict:
+    return send_openai_conversion(
+        event_id=payload.get("event_id") or payload.get("order_id"),
+        event_type=payload.get("event_type", "order_created"),
+        data={"type": "contents", "amount": payload.get("amount_minor"), "currency": payload.get("currency", "USD")},
+        source_url=payload.get("page_url"),
+        oppref=payload.get("oppref"),
+        obref=payload.get("obref"),
+        email=payload.get("email"),
+        phone=payload.get("phone"),
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )

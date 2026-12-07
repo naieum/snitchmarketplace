@@ -36,8 +36,8 @@ run_prereqs() {
   gsc_auth_present="$(_prereqs_env_present GOOGLE_GSC_AUTH)"
 
   # Per-platform auth (one canonical env var per platform; some platforms need more — listed in env_vars).
-  local google_present meta_present microsoft_present linkedin_present tiktok_present x_present pinterest_present reddit_present snapchat_present apple_present
-  google_present="$(_prereqs_env_present GOOGLE_ADS_DEVELOPER_TOKEN GOOGLE_ADS_REFRESH_TOKEN GOOGLE_ADS_CLIENT_ID GOOGLE_ADS_CLIENT_SECRET)"
+  local google_present meta_present microsoft_present linkedin_present tiktok_present x_present pinterest_present reddit_present snapchat_present apple_present openai_present
+  google_present="$(_prereqs_env_present GOOGLE_ADS_REFRESH_TOKEN GOOGLE_ADS_CLIENT_ID GOOGLE_ADS_CLIENT_SECRET)"
   meta_present="$(_prereqs_env_present META_ACCESS_TOKEN META_AD_ACCOUNT_ID)"
   microsoft_present="$(_prereqs_env_present MICROSOFT_ADS_DEVELOPER_TOKEN MICROSOFT_ADS_REFRESH_TOKEN MICROSOFT_ADS_CLIENT_ID)"
   linkedin_present="$(_prereqs_env_present LINKEDIN_ADS_ACCESS_TOKEN)"
@@ -46,7 +46,8 @@ run_prereqs() {
   pinterest_present="$(_prereqs_env_present PINTEREST_ADS_ACCESS_TOKEN PINTEREST_ADS_ADVERTISER_ID)"
   reddit_present="$(_prereqs_env_present REDDIT_ADS_ACCESS_TOKEN REDDIT_ADS_ACCOUNT_ID)"
   snapchat_present="$(_prereqs_env_present SNAPCHAT_ADS_ACCESS_TOKEN SNAPCHAT_ADS_AD_ACCOUNT_ID)"
-  apple_present="$(_prereqs_env_present APPLE_SEARCH_ADS_PRIVATE_KEY APPLE_SEARCH_ADS_TEAM_ID APPLE_SEARCH_ADS_KEY_ID APPLE_SEARCH_ADS_ORG_ID)"
+  apple_present="$(_prereqs_env_present APPLE_ADS_PRIVATE_KEY APPLE_ADS_CLIENT_ID APPLE_ADS_TEAM_ID APPLE_ADS_KEY_ID)"
+  openai_present="$(_prereqs_env_present OPENAI_ADS_API_KEY)"
 
   jq -n \
     --arg ts "$ts" \
@@ -67,6 +68,7 @@ run_prereqs() {
     --argjson reddit_present "$reddit_present" \
     --argjson snapchat_present "$snapchat_present" \
     --argjson apple_present "$apple_present" \
+    --argjson openai_present "$openai_present" \
     '{
       schema: "adssec.prereqs",
       schema_version: 1,
@@ -92,7 +94,7 @@ run_prereqs() {
           install_hint: { macos: "preinstalled (/usr/bin/openssl) or brew install openssl",
                           linux: "preinstalled or apt-get install openssl",
                           windows: "winget install ShiningLight.OpenSSL  (or use WSL)" },
-          unlocks: ["Meta CAPI appsecret_proof, Apple Search Ads JWT signing"] },
+          unlocks: ["Meta CAPI appsecret_proof, Apple Ads JWT signing"] },
         { tool: "PSI_API_KEY (env)", present: $psi_key_present,
           install_hint: { macos: "Get a key at https://developers.google.com/speed/docs/insights/v5/get-started; export PSI_API_KEY=<key>",
                           linux: "Same as macOS",
@@ -110,7 +112,7 @@ run_prereqs() {
           unlocks: ["state gsc [property]"] }
       ],
       platform_auth: [
-        { platform: "google", env_vars: ["GOOGLE_ADS_DEVELOPER_TOKEN","GOOGLE_ADS_REFRESH_TOKEN","GOOGLE_ADS_CLIENT_ID","GOOGLE_ADS_CLIENT_SECRET","GOOGLE_ADS_LOGIN_CUSTOMER_ID"], present: $google_present, signup_url: "https://developers.google.com/google-ads/api/docs/first-call/dev-token" },
+        { platform: "google", env_vars: ["GOOGLE_ADS_REFRESH_TOKEN","GOOGLE_ADS_CLIENT_ID","GOOGLE_ADS_CLIENT_SECRET","GOOGLE_ADS_LOGIN_CUSTOMER_ID"], present: $google_present, signup_url: "https://developers.google.com/google-ads/api/docs/api-policy/access-levels" },
         { platform: "meta", env_vars: ["META_ACCESS_TOKEN","META_AD_ACCOUNT_ID","META_APP_SECRET"], present: $meta_present, signup_url: "https://developers.facebook.com/docs/marketing-api/system-users" },
         { platform: "microsoft", env_vars: ["MICROSOFT_ADS_DEVELOPER_TOKEN","MICROSOFT_ADS_REFRESH_TOKEN","MICROSOFT_ADS_CLIENT_ID","MICROSOFT_ADS_CUSTOMER_ID","MICROSOFT_ADS_ACCOUNT_ID"], present: $microsoft_present, signup_url: "https://learn.microsoft.com/en-us/advertising/guides/get-started" },
         { platform: "linkedin", env_vars: ["LINKEDIN_ADS_ACCESS_TOKEN","LINKEDIN_ADS_ACCOUNT_ID"], present: $linkedin_present, signup_url: "https://learn.microsoft.com/en-us/linkedin/marketing/getting-access" },
@@ -119,7 +121,8 @@ run_prereqs() {
         { platform: "pinterest", env_vars: ["PINTEREST_ADS_ACCESS_TOKEN","PINTEREST_ADS_ADVERTISER_ID"], present: $pinterest_present, signup_url: "https://developers.pinterest.com/docs/api/v5/" },
         { platform: "reddit", env_vars: ["REDDIT_ADS_ACCESS_TOKEN","REDDIT_ADS_ACCOUNT_ID"], present: $reddit_present, signup_url: "https://ads-api.reddit.com/docs/v3/" },
         { platform: "snapchat", env_vars: ["SNAPCHAT_ADS_ACCESS_TOKEN","SNAPCHAT_ADS_AD_ACCOUNT_ID"], present: $snapchat_present, signup_url: "https://marketingapi.snapchat.com/docs/" },
-        { platform: "apple", env_vars: ["APPLE_SEARCH_ADS_PRIVATE_KEY","APPLE_SEARCH_ADS_TEAM_ID","APPLE_SEARCH_ADS_KEY_ID","APPLE_SEARCH_ADS_ORG_ID"], present: $apple_present, signup_url: "https://developer.apple.com/documentation/apple_search_ads" }
+        { platform: "apple", env_vars: ["APPLE_ADS_PRIVATE_KEY","APPLE_ADS_CLIENT_ID","APPLE_ADS_TEAM_ID","APPLE_ADS_KEY_ID","APPLE_ADS_AD_ACCOUNT_ID"], present: $apple_present, signup_url: "https://developer.apple.com/documentation/apple-ads-platform-api" },
+        { platform: "openai", env_vars: ["OPENAI_ADS_API_KEY"], present: $openai_present, signup_url: "https://developers.openai.com/ads/api-overview" }
       ]
     }'
 }

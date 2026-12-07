@@ -23,7 +23,7 @@ meant to serve.
 
 | Surface | Target answer length | Source |
 |---|---|---|
-| AI citation passage (self-contained answer block) | **134–167 words** | Google AI Optimization Guide |
+| AI citation passage (self-contained answer block) | **~134–167 words** | a widely repeated industry heuristic; no primary source located |
 | Featured snippet / People Also Ask | **40–60 words** | observed snippet-extraction range |
 | Voice answer | **under ~29 words** (conversational) | observed assistant read-aloud range |
 
@@ -91,5 +91,7 @@ each dimension from the quoted text.
 ---
 
 *Methodology adapted from concepts common to several open-source AI-search rule sets and
-reimplemented under Snitch's evidence-first constraints. The 134–167 word citation band is sourced
-to Google's AI Optimization Guide. Internal reference only; not surfaced in reports.*
+reimplemented under Snitch's evidence-first constraints. The 134–167 word citation band is a widely
+repeated heuristic with no primary source located; Google's own guide to generative AI features
+states there is no ideal page length and no need to chunk content. Internal reference only; not
+surfaced in reports.*

@@ -30,7 +30,7 @@ Test in DevTools mobile mode + a real low-end Android (Moto G or similar).
 | `<link rel="apple-touch-icon" href="/apple-touch-icon.png">` | 180×180 PNG; iOS home-screen icon |
 | Tap targets ≥ 48×48 CSS px | Lighthouse Mobile-Friendly + Google Ads check |
 | No horizontal scroll on viewport widths 320-414 px | Common breakage with full-bleed hero |
-| Cookie banner < 30% of viewport on mobile | Google EU enforcement penalizes blocking interstitials |
+| Consent banner overlays the page; never redirect every URL to a consent page | Legally required banners are exempt from Google's intrusive-interstitial guidance, but a redirect wall hides the landing page from ad review and users |
 | Form inputs use `type="email"` / `type="tel"` | Triggers mobile keyboard layout |
 
 `apply_mobile` emits these as a starter set in the host file head.
@@ -44,11 +44,10 @@ those moved to `04-consent-and-cmp.md`, which owns the region table.
 
 ## Per-platform regional caveats
 
-- **Google Ads** in EU/UK requires Consent Mode v2 — no exceptions.
-- **Meta** requires CAPI registration in some EU countries due to DPA scrutiny.
+- **Google Ads** requires consent signals (Consent Mode or TCF) for EEA traffic; for UK and Swiss traffic Google expects no verified signal, but consent is still legally required. **Microsoft UET** requires consent signals for EEA, UK and Switzerland. Details: `04-consent-and-cmp.md`.
 - **TikTok** has its own US data-residency rules; ad data is partitioned.
 - **LinkedIn** B2B rules vary by country.
-- **Apple Search Ads** is iOS-only — non-Apple regions still don't have iOS ATT context, but the postback API works the same.
+- **Apple Ads** (renamed from Apple Search Ads in 2025) is App Store and Apple Maps only — no web pixel; attribution is app-side (`references/platforms/apple.md`).
 
 ## Verification
 
@@ -59,4 +58,5 @@ those moved to `04-consent-and-cmp.md`, which owns the region table.
 
 - `06-core-web-vitals.md` — CWV is mobile-first measured.
 - `04-consent-and-cmp.md` — region-aware consent.
+- Intrusive interstitials (mandatory banners exempt): <https://developers.google.com/search/docs/appearance/avoid-intrusive-interstitials>
 - `references/platforms/apple.md` — the iOS attribution section (ATT, SKAdNetwork, AdAttributionKit).

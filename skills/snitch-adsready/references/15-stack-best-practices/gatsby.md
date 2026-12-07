@@ -2,7 +2,7 @@
 
 ## Status
 
-Gatsby is in maintenance mode after Netlify acquisition + Gatsby Cloud sunset. New projects: pick Astro / Next / Remix instead. This guide covers existing Gatsby sites.
+Gatsby is in maintenance mode after Netlify acquisition + Gatsby Cloud sunset. New projects: pick Astro / Next / React Router 7 instead. This guide covers existing Gatsby sites.
 
 ## Pixel install
 
@@ -65,7 +65,7 @@ Static output gives strong CWV. Watch for:
 |---|---|---|
 | **Astro** | medium — template syntax differs but data layer survives | Best for content-heavy; static-first; great CWV |
 | **Next.js** | medium-high — must rewrite GraphQL queries | Best for app-heavy with growing dynamic surface |
-| **Remix** | medium — similar React patterns | Best when SSR + edge preferred |
+| **React Router 7** (the successor to Remix) | medium — similar React patterns | Best when SSR + edge preferred |
 
 ## Verification
 

@@ -4,7 +4,7 @@ Read when ad platforms report low Quality Scores, Relevance Diagnostics, or Opti
 
 ## Why this matters
 
-Every major ad platform discounts your bid based on landing-page quality. A 10% LCP improvement can cut CPC 5-15%.
+Most platforms fold landing-page experience into how they rate an ad, so a slow or mismatched page costs reach or price. None publishes a speed threshold or a CPC effect: Google rates landing page experience only as Above average / Average / Below average, and says Quality Score itself "is not an input in the ad auction" — it is a diagnostic. Report the measured page problem; never promise a CPC change.
 
 ## Per-platform signal model
 
@@ -19,25 +19,25 @@ Every major ad platform discounts your bid based on landing-page quality. A 10% 
 | Pinterest | Pin score | engagement (saves, clicks), CTR | Pin Analytics |
 | X | Post engagement quality | engagement vs similar audiences | X Ads Manager |
 | Snap | Snap DR score | swipe-up rate vs benchmark | Ads Manager → Insights |
-| Apple Search Ads | Match score | metadata + query relevance | Campaigns → Insights |
+| Apple Ads | Relevance (App Store metadata ↔ query) | metadata + query relevance | Campaigns → Insights |
 
 ## Landing-page experience checklist
 
 The signal name varies; the checklist is the same:
 
 1. **Match between ad copy and landing page.** "Free trial" ad → free trial above the fold.
-2. **Mobile-first.** Mobile is 60-80% on most platforms. Test a real low-end Android.
+2. **Mobile-first.** Mobile is usually most of the paid traffic — confirm with the platform's device split, then test on a real low-end Android.
 3. **LCP under 2.5s.** See `06-core-web-vitals.md`.
 4. **CLS under 0.1.** Layout shift cuts clicks.
 5. **HTTPS.** Required everywhere — mixed content blocks pixel fires.
-6. **No interstitials.** Cookie banners > 15% of viewport hurt scoring.
+6. **No intrusive interstitials.** Legally required consent banners are exempt from Google's interstitial guidance; overlay them instead of redirecting to a consent page, and keep the offer visible.
 7. **One clear CTA.** Multiple CTAs above the fold dilute conversion intent.
 8. **Trust signals.** Reviews, certifications, customer logos.
 9. **Fast time-to-interactive.** Long tasks > 50ms hurt INP.
 
 ## De-ranking triggers
 
-- LCP > 4s = severe penalty.
+- Landing page unreachable to the platform's ad crawler (AdsBot-Google, AdIdxBot, OAI-AdsBot): ads get disapproved or fail review — see `17-ai-crawler-access.md`.
 - Cloaked landing pages (different content for bots vs users).
 - Adult / illegal content (auto-suspension).
 - Misleading offers / bait-and-switch.
@@ -47,9 +47,9 @@ The signal name varies; the checklist is the same:
 
 ## Quick wins for low quality score
 
-1. Cut page weight under 1MB compressed.
+1. Fix the measured LCP / INP / CLS bottleneck (`06-core-web-vitals.md`) — page weight is a proxy, not the target.
 2. Add the canonical event for the funnel stage the ad bids for (`Purchase`, `Lead`, `Sign up`).
-3. Hash + send PII via CAPI — match rate +10-30%.
+3. Send hashed user data server-side (CAPI / enhanced conversions) so more conversions match — check the platform's match-quality readout rather than assuming a lift.
 4. Wire Consent Mode v2.
 5. Use the platform's auto-event (e.g., scroll depth) — trains faster than custom events alone.
 6. Match ad copy to H1 verbatim where reasonable.

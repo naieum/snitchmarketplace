@@ -45,24 +45,24 @@ File MUST be at apex domain, HTTPS, content-type text/plain.
 |---|---|
 | Next.js / Astro / Nuxt / Remix / Vite SPA | `public/ads.txt` |
 | SvelteKit | `static/ads.txt` |
-| WordPress | `wp-content/uploads/ads.txt` (or root via plugin) |
-| Shopify | Settings → Domains → Manage ads.txt |
+| WordPress | the web root (same folder as `wp-config.php`), or a plugin that serves `/ads.txt` |
+| Shopify | no native ads.txt setting: upload via Content → Files, then add a URL redirect from `/ads.txt` to the file (the spec allows one redirect hop) |
 | Cloudflare Pages | repo root or `public/ads.txt` |
-| Webflow | Project Settings → SEO → Ads.txt (or upload as redirect) |
+| Webflow | no native ads.txt field: host the file elsewhere and add a 301 redirect from `/ads.txt` (one hop only) |
 
-Critical: `https://example.com/ads.txt`, NOT a subdomain or subdirectory. Subdomains inherit the apex.
+Critical: `https://example.com/ads.txt`, NOT a subdirectory. The root file governs subdomains unless it lists `subdomain=sub.example.com`, and a subdomain's own file is only crawled once the root declares it.
 
 ### 4. Validate (external-tool)
 
 | Tool | URL |
 |---|---|
-| adstxt.guru | https://adstxt.guru/ |
-| IAB Tech Lab validator | https://iabtechlab.com/ads-txt/ |
+| IAB Tech Lab spec + open-source crawler | https://iabtechlab.com/ads-txt/ |
+| each exchange's `sellers.json` | seller ID and `sellers.domain` match `ownerdomain` |
 | AdSense → Sites → Ads.txt status | inside AdSense (24h delay) |
 
 ### 5. If user has a mobile app, ALSO add `/app-ads.txt` (manual)
 
-Same format, different file. Required for monetizing in-app inventory through AdMob, Audience Network, AppLovin. Place at `https://example.com/app-ads.txt`. iOS + Android app metadata references the developer's website for canonical path.
+Same format, different file. Required for monetizing in-app inventory through AdMob, Audience Network, Pangle, AppLovin. Place at `https://example.com/app-ads.txt`. iOS + Android app metadata references the developer's website for canonical path.
 
 ### 6. Re-run state site (auto)
 

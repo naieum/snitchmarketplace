@@ -74,7 +74,7 @@ platform_state() {
       campaigns: $campaigns,
       conversion_goals: { pixels: $pixels, note: "Snap supports CAPI (Conversions API) for server-side events; standard events PURCHASE / SIGN_UP / etc." },
       audiences: $audiences,
-      attribution: { default_window: "28d_swipe_1d_view", note: "Common for retail; tune per objective in Snap Ads Manager." },
+      attribution: { default_window: "28d_swipe_1d_view", note: "Commonly reported default; confirm per objective in Snap Ads Manager (not verified against a current Snap page)." },
       hint: "for full state, run: state platform snapchat full"
     }'
 }
@@ -89,7 +89,7 @@ platform_pixel_signals() {
     "snaptr_global": "snaptr\\s*=\\s*function"
   },
   "consent_partner": false,
-  "consent_method": "Gate scevent.min.js load behind consent. Snap supports user_email / user_phone_number hashed advanced matching."
+  "consent_method": "No documented consent call: gate scevent.min.js and queued snaptr calls behind the CMP's marketing category. CAPI: data_processing_options ['LMU'] for iOS 14.5+ users who opted out. Advanced matching: hashed user_email / user_phone_number."
 }
 JSON
 }

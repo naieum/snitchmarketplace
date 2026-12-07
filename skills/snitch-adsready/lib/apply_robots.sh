@@ -5,19 +5,24 @@
 #
 # Exports: apply_robots [platform...]
 
-# Platform → user-agent string the crawler advertises.
+# Platform → user-agent strings of the crawlers that review ads, landing pages and
+# product feeds. Training-only crawlers (GPTBot, Google-Extended, Applebot-Extended,
+# Meta-ExternalAgent, Bytespider, CCBot …) are deliberately absent: an opt-out from
+# training is the site's choice and has no effect on ad delivery, so this tool never
+# proposes overriding one.
 _apply_robots_ua() {
   case "$1" in
-    google)    printf 'Googlebot AdsBot-Google AdsBot-Google-Mobile' ;;
-    meta)      printf 'facebookexternalhit meta-externalagent' ;;
+    google)    printf 'Googlebot AdsBot-Google AdsBot-Google-Mobile Storebot-Google' ;;
+    meta)      printf 'facebookexternalhit' ;;
     microsoft) printf 'bingbot AdIdxBot' ;;
     linkedin)  printf 'LinkedInBot' ;;
-    tiktok)    printf 'Bytespider' ;;
+    tiktok)    printf '' ;;  # no documented ad-review crawler; Bytespider is a training crawler
     x)         printf 'Twitterbot' ;;
     pinterest) printf 'Pinterestbot' ;;
     reddit)    printf 'Redditbot' ;;
     snapchat)  printf 'Snap-URL-Preview-Service' ;;
-    apple)     printf 'Applebot Applebot-Extended' ;;
+    apple)     printf 'Applebot' ;;
+    openai)    printf 'OAI-AdsBot OAI-SearchBot' ;;
     *)         printf '' ;;
   esac
 }
@@ -27,7 +32,7 @@ apply_robots() {
 
   local want_platforms=("$@")
   if [[ ${#want_platforms[@]} -eq 0 ]]; then
-    want_platforms=(google meta microsoft linkedin tiktok x pinterest reddit snapchat apple)
+    want_platforms=(google meta microsoft linkedin tiktok x pinterest reddit snapchat apple openai)
   fi
 
   # Collect all expected UAs.
