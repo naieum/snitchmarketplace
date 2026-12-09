@@ -129,6 +129,14 @@ High: `raw` splices arbitrary text, so `?sort=id) UNION SELECT ...` is not confi
 name. Being in an identifier position only earns a downgrade when something *escapes* the identifier
 (`??`, `escapeId`, an allow-list lookup). Unescaped `raw` anywhere is full statement control.
 
+**The connecting role sets the impact line.** Read the role the application connects as and the
+driver's statement options, as `categories/17-database.md` describes under "Connection role and
+driver settings". When the role is a superuser or holds a host-reaching grant, say so in the
+finding: the injection reaches server files or program execution on the database host. When
+the driver allows stacked statements, do not grant an expressivity downgrade for "read-only
+position": the attacker can end the statement and start another. Category 17 owns the role and
+driver findings. Do not report them twice.
+
 Severity is about the sink and its reachability; Confidence below is about how completely you traced it. Rate them independently.
 
 - **High** — complete trace from a user-controlled source to the raw SQL sink with no parameterization or escaping on the path

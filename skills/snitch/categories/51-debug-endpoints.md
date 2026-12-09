@@ -7,6 +7,7 @@
 - Verbose error pages with stack traces served to end users
 - Source maps (.map files) served in production builds
 - Admin/debug tooling enabled in production configuration
+- Configuration files or directory listings reachable through a static file root
 
 ### What to Search For
 
@@ -116,6 +117,7 @@ Before reporting, verify ALL of these:
 - `**/webpack.config.*`, `**/next.config.*`, `**/vite.config.*` (source map settings)
 - `**/error*handler*`, `**/error*middleware*`
 - `Gemfile`, `requirements.txt`, `pom.xml` (debug dependencies in production)
+- Served directories and web server configuration: `public/**`, `static/**`, `nginx*.conf`, `**/sites-*/**`, `.htaccess`, `httpd*.conf`
 
 ### Shadow / Undocumented Endpoints
 
@@ -135,3 +137,41 @@ Before reporting, verify ALL of these:
 - `/health` returns only `{ status: "ok" }` — no internal details
 - Admin routes behind VPN or IP allowlist
 - 404 handler for undefined routes: `app.use((req, res) => res.status(404).json({ error: "Not found" }))`
+
+### Sensitive files and listings in a served directory
+
+A static file root serves whatever is inside it. A configuration file there is one request away
+from the internet, and a directory listing tells the requester which files to ask for.
+
+#### What to Search For
+- Configuration and credential files inside a served directory (`public/`, `static/`, `www/`,
+  `htdocs/`, a document root): `.env*`, `config.*`, `settings.*`, `credentials*`, `*.pem`, `*.key`,
+  `.git/`
+- A static root set to the project root: `express.static('.')`, `express.static(__dirname)`, an
+  nginx `root` or Apache `DocumentRoot` that points at the repository's top level
+- `dotfiles: 'allow'` on `express.static` / `serve-static`
+- Directory listing switched on: nginx `autoindex on`, Apache `Options Indexes` or `+Indexes`, the
+  `serve-index` middleware, Python's `http.server` used as the production server
+
+#### Actually Vulnerable
+- A production configuration file with credentials inside the served directory
+- A static root at the project root, in a project whose root holds configuration files
+- Directory listing enabled on a path that holds anything other than public assets
+
+#### NOT Vulnerable
+- `.env` beside an `express.static` root with default options: `dotfiles` defaults to `'ignore'`,
+  so the dotfile is not served. The server does serve a `config.json` in the same directory. The default
+  protects dotfiles only
+- A `public/` directory that holds only built assets
+- Directory listing on a deliberately public download directory
+
+#### Ownership
+- Database dumps and backup archives in a served directory belong to Category 59. Report them there
+- The credential inside an exposed file is a Category 3 concern. Report the exposure here
+  as CWE-538, or CWE-548 for a listing. Name the credential type, and never print its value
+
+#### Evidence
+- The served root quoted at file:line, and the sensitive file's path inside it
+- For a listing: the directive quoted at file:line and the path it applies to
+- If the web server configuration is outside the repo, say so. Report the file's location at
+  Medium confidence and do not assert that the server exposes it

@@ -5,7 +5,7 @@ license: MIT with Commons Clause
 compatibility: Needs file read and search; subagents optional. File writing enables saved reports and exports; network and package-manager tools enable advisory checks.
 metadata:
   author: Snitch
-  version: 9.9.0
+  version: 9.10.0
   homepage: https://snitchplugin.com
 ---
 

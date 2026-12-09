@@ -1,7 +1,7 @@
 ## CATEGORY 43: Infrastructure as Code Security
 > Type: posture · Groups: infra-supply-chain, modern-stack · CWE: CWE-16
 
-Static policy checks on Terraform, CloudFormation and Kubernetes manifests. Dockerfiles route to Category 42. The cloud / orchestrator IS the attack surface for many AI-generated apps; misconfigured infra ships the blast radius. This category catches high-leverage configuration mistakes before they reach an exploitable runtime.
+Static policy checks on Terraform, CloudFormation, Bicep and Kubernetes manifests, and on identity-tenant configuration kept in the repo. Dockerfiles route to Category 42. The cloud / orchestrator IS the attack surface for many AI-generated apps; misconfigured infra ships the blast radius. This category catches high-leverage configuration mistakes before they reach an exploitable runtime.
 
 > **Scope.** Categories 11 (Cloud Security) and 71 (IaC Misconfiguration) were merged into this one.
 > Cloud credentials found in source belong to Category 3 (Hardcoded Secrets); an application-code
@@ -14,6 +14,9 @@ Static policy checks on Terraform, CloudFormation and Kubernetes manifests. Dock
 - **CloudFormation**: `*.yaml` / `*.yml` / `*.json` with `AWSTemplateFormatVersion` or a `Resources` block whose entries have `Type: "AWS::*"`
 - **Kubernetes**: `*.yaml` / `*.yml` with `apiVersion:` + `kind:` at top level (multi-doc files separated by `---` are normal)
 - Pulumi, Ansible, or other IaC tool configurations
+- **Bicep / ARM**: `*.bicep`, or JSON with a `$schema` naming `deploymentTemplate`
+- **Node configuration**: a `KubeletConfiguration` document, kubeadm or k3s configuration, node bootstrap scripts
+- **Identity tenant configuration**: `azuread_*` Terraform resources, or exported policy JSON (conditional access, authorization policy)
 
 ### What to Search For
 
@@ -49,6 +52,21 @@ Static policy checks on Terraform, CloudFormation and Kubernetes manifests. Dock
 - Image tags that are `:latest` or unset — non-reproducible deployments
 - Missing network policies; default service account usage. A namespace with no `NetworkPolicy` restricting egress lets any pod reach the node's metadata IP (`169.254.169.254`), which on a node with an attached instance profile is the same credential-theft path
 - Secrets in plain YAML (`kind: Secret` with base64 values committed — not sealed-secrets or external-secrets)
+- **Kubelet API open to unauthenticated callers.** The kubelet's port 10250 runs commands in any pod on the node. Look for `authentication.anonymous.enabled: true` or `authorization.mode: AlwaysAllow` in a `KubeletConfiguration`, and for the flags `--anonymous-auth=true` or `--authorization-mode=AlwaysAllow` in kubeadm, k3s (`kubelet-arg`) or bootstrap scripts. A non-zero `readOnlyPort` exposes pod specs without authentication
+- **Kubelet port reachable from workload networks.** A security group, network security group or firewall rule that allows 10250 from application or database subnets, not from the control plane only
+- **Service-account token mounted where nothing uses it.** The workload never calls the Kubernetes API, and `automountServiceAccountToken` is not `false` on the pod or its ServiceAccount. Read the RoleBindings: the token is worth what its account can do
+
+**Web application firewall:**
+- A firewall that logs and does not block. The policy exists, the rules match, and every request passes:
+  - Azure, firewall policy: `mode = "Detection"` in `policy_settings` of `azurerm_web_application_firewall_policy`
+  - Azure, application gateway: `firewall_mode = "Detection"` in `waf_configuration`
+  - Azure, Bicep: `mode: 'Detection'` or `firewallMode: 'Detection'`
+  - AWS: an `aws_wafv2_web_acl` whose managed rule groups all carry `override_action { count {} }`, or whose own rules all use `action { count {} }`
+  - Other providers: the managed ruleset's action is log-only. Check the property name against the provider's documentation before reporting
+
+**Identity tenant configuration** (only when these files are in the repo):
+- A conditional access policy that requires MFA and excludes locations: `excluded_locations` in `azuread_conditional_access_policy`, or `conditions.locations.excludeLocations` in exported JSON, where `grantControls.builtInControls` contains `mfa`. A sign-in from an excluded network needs a password only, and that network includes every compromised host inside it
+- `defaultUserRolePermissions.allowedToCreateApps: true` in an exported authorization policy. Any signed-in user can register an application and give it a credential that outlives a password reset
 
 Dockerfile security is owned by Category 42; record detections without duplicating its Findings.
 
@@ -63,6 +81,11 @@ Dockerfile security is owned by Category 42; record detections without duplicati
 - Secrets defined as plain `kind: Secret` with base64-encoded values in committed YAML
 - EC2 instance or launch template with IMDSv1 allowed (`http_tokens` unset or `"optional"`) in a workload that makes outbound requests on behalf of users — pair the finding with the Category 5 sink when one is in scope
 - Workload namespace with no egress NetworkPolicy, on a cluster whose nodes carry an instance profile
+- Kubelet anonymous authentication enabled, or kubelet authorization set to `AlwaysAllow`. Critical when 10250 is also reachable from a workload network, High otherwise
+- A default-mounted service-account token whose account can read Secrets or is bound to `cluster-admin`: High. With no binding beyond the defaults, Medium
+- A production firewall policy in detection or count-only mode: Medium. The finding is that the control does not enforce, not that an attack succeeded
+- MFA policy with a location exclusion that covers office or data-center ranges: Medium, or High when the excluded range includes servers that run internet-facing applications
+- Non-administrators allowed to register applications: Medium
 
 ### NOT Vulnerable
 - S3 bucket with `acl = "private"` and a restrictive bucket policy; deliberately public buckets (static site assets, public datasets) — often marked `# snitch-allow: public-bucket` or named `*-public-assets-*`
@@ -71,6 +94,10 @@ Dockerfile security is owned by Category 42; record detections without duplicati
 - Encrypted resources with KMS key references; Terraform variables sourcing `var.db_password` from Vault or SSM
 - Kubernetes pods with `runAsNonRoot: true`, resource limits, read-only root filesystem; root-by-necessity system DaemonSets that drop capabilities
 - Sealed Secrets or External Secrets Operator; `.tfvars` files listed in `.gitignore`
+- Kubelet with `authentication.anonymous.enabled: false` and `authorization.mode: Webhook`, quoted
+- `automountServiceAccountToken: false`, or a mounted token in a workload that calls the API with a narrowly bound account
+- A firewall in prevention or block mode, quoted. One new rule in count mode beside rules that block is a tuning step, not a finding
+- A conditional access policy with no location exclusion, or an exclusion limited to a break-glass account's documented path
 - `http_tokens = "required"` with `http_put_response_hop_limit = 1`, or an egress NetworkPolicy / firewall rule that blocks the metadata address — quote the argument, not the resource name
 
 ### Context Check
@@ -83,6 +110,9 @@ Dockerfile security is owned by Category 42; record detections without duplicati
 7. Does the org have a documented exception? `# snitch-allow: <rule-id>` inline comments suppress flagged rules
 8. Is the misconfig in a generated file (CDK output, Helm template render)? Flag at the source (the CDK / Helm template), not the rendered output
 9. Does the workload carry an instance profile or service account worth stealing, and is its metadata endpoint reachable — IMDSv2 required, hop limit 1, or egress blocked?
+10. Is the firewall policy attached to a production listener, and is any rule set to block?
+11. For kubelet settings: is the file a node's real configuration or an example? Which networks reach 10250?
+12. For identity policies: which networks does the exclusion name, and do application servers sit inside them?
 
 ### Evidence Chain
 A finding's Evidence block must show:
@@ -104,6 +134,10 @@ A finding's Evidence block must show:
 - `kustomization.yaml`, `helmfile.yaml`, `values.yaml`
 - `.github/workflows/*.yml` (IaC deployment steps)
 - `metadata_options` / `MetadataOptions` blocks in Terraform and CloudFormation; `NetworkPolicy` manifests
+- `*.bicep` files
+- `KubeletConfiguration`, kubeadm and k3s configuration, node bootstrap and user-data scripts
+- ServiceAccount, Role and RoleBinding manifests
+- Identity tenant files: `azuread_*` Terraform resources and exported conditional access or authorization policy JSON
 
 ### Reference
 Walk every `*.tf` / CFN template / K8s manifest against the checks above (S3 / IAM / RDS / SG / secret-in-TF for Terraform + CloudFormation; runAsRoot / privileged / host-network / no-resource-limits / latest-tag for Kubernetes), reporting a rule ID and a per-resource fix for each. Precision is lower on subtle YAML structure and HCL interpolation, so calibrate confidence accordingly. If the project already runs a dedicated IaC scanner (tfsec, checkov, trivy), run it and reconcile against these checks rather than duplicating them.

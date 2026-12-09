@@ -11,6 +11,8 @@
 - Connection strings in client code
 - Raw SQL with user input
 - Missing query safety measures
+- The database role the application connects as, and the grants that role holds
+- Driver options that allow more than one statement per query
 
 ### Actually Vulnerable
 
@@ -23,14 +25,51 @@
 
 #### High
 - Missing connection pooling for serverless (no PgBouncer/Prisma Accelerate)
+- The application's runtime connection uses a superuser or instance-wide role. See "Connection
+  role and driver settings" below
+- The runtime role holds a grant that reaches the database host: program execution or server
+  file access
+- A driver option that allows stacked statements, in an application that also builds any SQL text
 
 #### Medium
 - Prisma schema with `@db.VarChar` without explicit length limits
 - No query timeouts configured
 - Database errors exposed to users without sanitization
 
+### Connection role and driver settings
+
+The role and the driver decide what one SQL injection is worth. With a least-privilege role and
+single-statement queries, an injection reads and changes the application's own tables. With a
+superuser role, the same injection reads server files and runs programs on the database host.
+Report these as their own findings. They hold whether or not an injection sink is in scope.
+
+| What to read | Finding when |
+|---|---|
+| The user in the runtime connection string: deploy manifests, Helm values, IaC, production env templates | It is `postgres`, `root`, or another superuser or instance administrator |
+| Role definitions in migrations and init scripts | `CREATE ROLE … SUPERUSER`, `ALTER ROLE … SUPERUSER`, MySQL `GRANT ALL PRIVILEGES ON *.*` to the runtime role |
+| Host-reaching grants to the runtime role | PostgreSQL `pg_execute_server_program`, `pg_read_server_files`, `pg_write_server_files`; MySQL `FILE` |
+| Driver options | `multipleStatements: true` (mysql / mysql2), `allowMultiQueries=true` (MySQL JDBC URL), `CLIENT.MULTI_STATEMENTS` (PyMySQL) |
+
+Reading rules:
+- **Judge the runtime role, not the migration role.** A privileged role used only by a migration
+  job or an init script is a Pass. Name both roles in the Pass
+- **A local development file is not evidence of the production role.** `postgres` in a
+  `docker-compose.yml` used for local work is at most Medium confidence. Raise it only when the
+  same user appears in deploy configuration
+- **A stacked-statement option is a finding only next to built SQL text.** If every query in
+  scope is parameterized, record the option as a Pass with that reason. If any SQL text is built
+  from values, the option removes the single-statement limit on that sink: report it High
+- PostgreSQL note: node-postgres sends a query with no bind values over the simple query protocol,
+  which accepts several statements. A concatenated `client.query(text)` there is already
+  multi-statement. Do not credit "no stacked queries" as a constraint for it
+
+When an injection finding from this category or Category 1 is in the same report, state the role
+in that finding's impact line, and check `references/attack-chains.md`.
+
 ### NOT Vulnerable
 - `DATABASE_URL` in server-only code
+- A dedicated runtime role with table-level grants, with the privileged role confined to migrations
+- A stacked-statement driver option in a codebase where every query in scope is parameterized
 - `Prisma.sql` fragments, including fragments composed into a larger `Prisma.sql` template — composition preserves the bindings
 - A `$queryRaw` / `$executeRaw` **tagged template** whose every slot you have **traced** to a plain
   JS value. Concatenation *outside* the slot does not make the slot unsafe — a plain string is bound
@@ -57,12 +96,17 @@ surfaced it.
 2. Does user input actually flow into the query, or is it hardcoded/server-generated?
 3. Is the database connection server-only or potentially exposed to client code?
 4. Is there an ORM layer handling escaping automatically?
+5. Which role does the running application connect as, and is that file deploy configuration or
+   local development configuration?
+6. Does the driver allow more than one statement per query?
 
 ### Evidence Chain
 - Sink file:line — the `$queryRaw`/`$executeRaw`/`$queryRawUnsafe` call or string-concatenated SQL statement
 - The traced variable path from source to sink (e.g. `req.body.email` → query helper → raw query argument)
 - Sanitizers/parameterization checked on that path and found absent (no `Prisma.sql` tag, no placeholder binding, no ORM escaping)
 - Source classification: user-controlled (`req.*`, `params.*`) vs hardcoded/server-generated
+- For role and driver findings: the connection user or grant quoted at file:line, and the kind of file it is (deploy, migration, local development)
+- For a stacked-statement option: the built-SQL site that makes it matter, quoted at file:line
 - For connection-string exposure findings: the credential's file:line plus proof it ships to the client (`NEXT_PUBLIC_*` prefix or import from client-side code)
 
 ### Confidence Scoring
@@ -75,3 +119,4 @@ surfaced it.
 - `prisma/schema.prisma`, `drizzle.config.ts`
 - `**/db*.ts`, `lib/prisma.ts`, `lib/db.ts`
 - `.env*`
+- Migrations and init scripts (`**/migrations/**`, `**/*.sql`, `**/initdb*/**`), `docker-compose*.yml`, Helm values and deploy manifests that carry the connection user
