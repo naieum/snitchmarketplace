@@ -24,7 +24,6 @@
 - Raw SQL assembled by string concatenation from user input, in any clause of the statement
 
 #### High
-- Missing connection pooling for serverless (no PgBouncer/Prisma Accelerate)
 - The application's runtime connection uses a superuser or instance-wide role. See "Connection
   role and driver settings" below
 - The runtime role holds a grant that reaches the database host: program execution or server
@@ -32,8 +31,11 @@
 - A driver option that allows stacked statements, in an application that also builds any SQL text
 
 #### Medium
+- Missing connection pooling for serverless (no PgBouncer/Prisma Accelerate)
 - Prisma schema with `@db.VarChar` without explicit length limits
-- No query timeouts configured
+- No query time limit at any layer in scope, on a query whose running time the caller controls: a
+  leading-wildcard `LIKE` on a caller value, a caller-chosen date range or row count with no upper
+  bound, a caller-chosen sort. See "Query time limits" below
 - Database errors exposed to users without sanitization
 
 ### Connection role and driver settings
@@ -66,6 +68,26 @@ Reading rules:
 When an injection finding from this category or Category 1 is in the same report, state the role
 in that finding's impact line, and check `references/attack-chains.md`.
 
+### Query time limits
+
+A missing timeout is a Finding only beside a query that a caller can make slow. The absence of an
+option proves nothing alone: a limit may be set on the server or on the account, outside the
+repository.
+
+- **Layers that count as a limit.** A per-query or pool timeout option of the driver, a time-limit
+  parameter in the connection string, a role or session setting (`statement_timeout`,
+  `max_execution_time`), or a `MAX_EXECUTION_TIME` optimizer hint in the statement text. Name each
+  layer you checked
+- **Finding (Medium, CWE-400).** None of those layers is set in scope, and the quoted query does
+  work that grows with a caller value. Anchor it at the function that runs the query. Confidence is
+  Medium, because a server-side limit is not visible from the code
+- **Not a Finding.** The queries in scope have fixed text and bind caller values only to equality
+  predicates, or one of the layers above is set. Record the limit as a Pass when one is set;
+  otherwise report nothing for this check
+- **Do not stack it on an injection.** Where the same query is already an injection Finding, the
+  caller controls the whole statement. Mention the missing limit in that Finding and do not file a
+  second one
+
 ### NOT Vulnerable
 - `DATABASE_URL` in server-only code
 - A dedicated runtime role with table-level grants, with the privileged role confined to migrations
@@ -82,14 +104,18 @@ in that finding's impact line, and check `references/attack-chains.md`.
 - `$queryRawUnsafe` / `$executeRawUnsafe` with a literal query string and user values passed as trailing bind arguments — the method name alone is not the finding
 - ORM query-builder methods (Prisma/Drizzle finders) that escape by construction
 - Raw queries with only hardcoded values
+- No timeout option on a pool whose queries in scope have fixed text and bind caller values to equality predicates
+- A caller-controlled search or range query that carries a time limit at any layer listed under "Query time limits"
 
 **Call form decides this category's raw-SQL dispositions, and Category 1 owns both the table and
 the severity ladder.** Read `categories/01-sql-injection.md` before rating any `$queryRaw`-family
-finding: the call-form table under "What to Search For", the per-value rule, and the severity
-ladder with its precedence rule under "Confidence Scoring". The **raw-SQL** Critical items listed
-above are sink-form starting points — apply Cat 1's downgrade-per-evidenced-constraint rule to reach the
-final severity, so a finding does not get two different ratings depending on which category
-surfaced it.
+finding: the call-form table under "What to Search For", the per-value rule, and the table under
+"Severity". The **raw-SQL** Critical items listed above are sink-form starting points: count the
+constraints the Finding quotes, as Category 1's table says, to reach the final severity, so a
+finding does not get two different ratings depending on which category surfaced it.
+
+When Category 1 is also selected, a raw-SQL sink is reported once, under Category 1. This
+category then reports only role, driver, connection-string and time-limit Findings.
 
 ### Context Check
 1. Is the raw SQL using parameterized placeholders or string interpolation?
@@ -99,6 +125,7 @@ surfaced it.
 5. Which role does the running application connect as, and is that file deploy configuration or
    local development configuration?
 6. Does the driver allow more than one statement per query?
+7. For a missing timeout: can a caller make the quoted query slow, and was every limit layer checked?
 
 ### Evidence Chain
 - Sink file:line — the `$queryRaw`/`$executeRaw`/`$queryRawUnsafe` call or string-concatenated SQL statement
@@ -107,11 +134,33 @@ surfaced it.
 - Source classification: user-controlled (`req.*`, `params.*`) vs hardcoded/server-generated
 - For role and driver findings: the connection user or grant quoted at file:line, and the kind of file it is (deploy, migration, local development)
 - For a stacked-statement option: the built-SQL site that makes it matter, quoted at file:line
+- For a missing time limit: the query a caller can make slow, quoted at file:line, the caller value that sets its cost, and the layers checked and found without a limit
 - For connection-string exposure findings: the credential's file:line plus proof it ships to the client (`NEXT_PUBLIC_*` prefix or import from client-side code)
+
+### Severity
+
+Use the first row that the quoted evidence meets. Apart from the first row, these tiers are final:
+do not apply the adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A raw-SQL sink: request input inside the query string of `$queryRawUnsafe` / `$executeRawUnsafe`, `Prisma.raw` / `sql.raw` on a request value, or SQL text concatenated from request input | The `### Severity` table in `categories/01-sql-injection.md`: **Critical** with no quoted constraint, **High** with one, **Medium** with two or more |
+| A connection string with credentials in client code or in a `NEXT_PUBLIC_*` variable | **Critical** |
+| The runtime role is a superuser or instance-wide role in deploy configuration, a role definition or a grant | **High** |
+| The runtime role holds program execution or server file access | **High** |
+| A stacked-statement driver option in an application that builds any SQL text | **High** |
+| No connection pooling in a serverless deployment | **Medium** |
+| No query time limit beside a query a caller can make slow | **Medium** |
+| Database errors returned to the caller | **Medium** |
+| `@db.VarChar` with no length | **Medium** |
+
+- A superuser name that appears only in a local development file keeps the **High** tier of its
+  row. What it lowers is confidence, as "Connection role and driver settings" says.
+- An availability item (pooling, a time limit) is never above Medium.
 
 ### Confidence Scoring
 - High: complete source→sink trace shows user input interpolated into raw SQL with no parameterization, or a connection string verifiably reachable from client code
-- Medium: raw SQL interpolation exists but the value passes through intermediate layers only partially traced, or posture items (missing pooling, no timeouts, unsanitized DB errors) where the deployment context is unconfirmed
+- Medium: raw SQL interpolation exists but the value passes through intermediate layers only partially traced, or posture items (missing pooling, no query time limit, unsanitized DB errors) where the deployment context is unconfirmed
 - Low: the interpolated value's source cannot be traced (dynamic dispatch, external caller) → tag `needs human verification`
 
 ### Files to Check

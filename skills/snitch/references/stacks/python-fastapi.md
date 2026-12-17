@@ -20,8 +20,13 @@ ships **no built-in authZ, CSRF, or security headers** — those are the gaps to
 
 - **Pydantic request models validate input shape/types** — strong input validation (30). But
   validation ≠ authorization; a well-typed body still needs an authZ check.
-- **SQLAlchemy bound parameters** parameterize — only f-string/`text()`-with-interpolation is
-  SQLi (01).
+- **SQLAlchemy bound parameters** parameterize — only f-string/`text()`-with-interpolation of
+  request-controlled text is SQLi (01). An f-string that builds a bound value (a `LIKE` pattern
+  passed in the parameters mapping) is not query text. A parameter typed `Literal[...]` or as an
+  `Enum` is rejected with `422` before the handler runs unless it is one of the listed values, so
+  interpolating it into an identifier position (`ORDER BY`) is an allow-list. A `str` with
+  `max_length` constrains length only and is still injectable there; for a `pattern`, read what
+  the pattern admits.
 - No automatic authZ, CSRF, rate limiting, or security headers — their **absence is a real
   finding**, not a framework feature.
 
@@ -40,8 +45,3 @@ ships **no built-in authZ, CSRF, or security headers** — those are the gaps to
 - Treating Pydantic validation as authorization — it isn't (flag missing authZ separately, 28).
 - Flagging bound SQLAlchemy params as SQLi (01).
 - Asserting CORS is safe because a `CORSMiddleware` exists — check `allow_origins`/credentials (08).
-
----
-
-*Per-stack reference informed by codex-security's curated best-practices model; reimplemented
-evidence-first/defensive, cross-referenced to snitch's category numbers. Internal reference.*

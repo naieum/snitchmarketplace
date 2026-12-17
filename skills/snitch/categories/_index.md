@@ -7,7 +7,7 @@ depends on "which categories" resolves against this table — never against hard
 - `sink-pattern` — Rule 7 data-flow tracing (SKILL.md) is REQUIRED; the category file carries the tracing banner.
 - `compliance` — grader `compliance_pass_threshold` applies (see `references/grader.md`); evidence-package templates exist in `compliance-templates/`.
 - `performance` — omit CWE/OWASP/CVSS tags on findings. Reserved rows only: every `performance` row is deprecated, so no scannable category carries this type (see the Status notes below).
-- `posture` — standard finding rules; severity tiers come from the category file's Critical/High/Medium sections.
+- `posture` — standard finding rules; severity tiers come from the category file's `### Severity` section, or its Critical/High/Medium sections where it has those. When the file gives no tier for a defect, `references/standards-table.md` supplies the starting point.
 
 **Groups** are the preset scan groups behind the `preset:` scan modes (see
 `references/category-groups.md`). `quick-core` categories are always included in mode `quick`. A `—`

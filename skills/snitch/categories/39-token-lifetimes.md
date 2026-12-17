@@ -20,19 +20,30 @@
 
 Apply the Context-Aware Evaluation Rules (see after Files to Check) before flagging any lifetime as too long or too short.
 
-#### Critical
+**Severity.** The lists below are this category's tiers, and they are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. Nothing in this category is
+Critical: every item needs a token that has already been stolen or left behind, and the lifetime
+decides how long it stays useful. The quoted lifetime value, or the quoted logout handler, decides
+the tier. The application type decides whether a lifetime is a Finding at all (the Lifetime
+Reasonableness Table), not which tier it takes. A token configuration that meets items in two
+lists is one Finding at the higher tier, anchored where the lifetime is set. A logout handler is
+a different anchor with a different fix: a client-side-only logout is its own Finding even when
+the token it fails to revoke is also reported for its lifetime, and the report says what the two
+mean together.
+
+#### High
 - No expiration set at all — token lives forever (`expiresIn` absent and no default)
+
+#### Medium
 - Access token >24 hours with no refresh flow
 - Logout endpoint only clears client-side cookie/storage but does not invalidate token server-side (JWT stays valid until expiry)
 - Refresh token >1 year
 - Admin/elevated token >4 hours with no step-up authentication
-
-#### High
-- Short access token with no refresh mechanism — users get silently logged out mid-session
 - Access token duration longer than refresh token (inverted — refresh should always outlive access)
-- Same duration for all token types (copy-paste pattern — access, refresh, and API tokens all set to `'1h'`)
 
-#### Medium
+#### Low
+- Short access token with no refresh mechanism — users get silently logged out mid-session
+- Same duration for all token types (copy-paste pattern — access, refresh, and API tokens all set to `'1h'`)
 - Mismatched session strategy — e.g., JWT with `express-session` both configured but not coordinated
 - No sliding window / rolling session — session expires at fixed time regardless of activity
 
@@ -40,7 +51,7 @@ Apply the Context-Aware Evaluation Rules (see after Files to Check) before flagg
 - Short access token (15 min) + working refresh flow with rotation
 - Banking/healthcare app with aggressive 5–15 min timeout
 - Lifetime loaded from environment variable with documentation explaining the choice
-- Auth provider (Clerk, Auth0) managing token lifetime via their dashboard — app code defers to provider
+- Auth provider (Clerk, Auth0) managing token lifetime via their dashboard — app code defers to provider and sets no lifetime of its own. This is a **Skip with reason**, not a Finding: name the provider setting that could not be read
 - `expiresIn: '1h'` with an explanatory comment like `// 1 hour access, refresh handles long sessions`
 - Logout endpoint that calls `session.destroy()`, deletes refresh token from DB, or adds JWT to server-side blocklist
 
@@ -60,8 +71,8 @@ Apply the Context-Aware Evaluation Rules (see after Files to Check) before flagg
 
 ### Confidence Scoring
 - **High**: the lifetime value read directly from config at file:line, the app type clearly established, and the table row makes the verdict unambiguous (no expiry at all, refresh token >1 year, logout provably client-side only).
-- **Medium**: the value is found but the app type is inferred, or a provider (Clerk, Auth0) may override lifetimes in a dashboard not visible in code.
-- **Low**: token lifetimes are managed entirely by an external provider or config outside the repo, or the duration semantics (units, library defaults) cannot be resolved — tag `needs human verification`.
+- **Medium**: the value is found but the app type is inferred, or the app sets a lifetime in code that a provider (Clerk, Auth0) may override in a dashboard not visible in code.
+- **Low**: the app issues the token or session itself, but the lifetime value comes from configuration outside the repo (an environment variable with no default, example or documented value in the files read), or the duration semantics (units, library defaults) cannot be resolved — tag `needs human verification` and name the setting to read. This is a kept, counted Finding at Low confidence, not a deferred surface and not a Pass: quote the line that reads the value, state what was searched for (a default, an example file, a documented value), and rate it Medium, the tier of the items an unsafe configured lifetime meets, or High when the code shows that an unset variable leaves the token with no expiry. The Severity and Evidence Chain requirement for a quoted value applies to confirmed Findings. A lifetime managed entirely by an external provider is a Skip (see NOT Vulnerable), not a Low-confidence Finding.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

@@ -69,6 +69,10 @@ grader:
   required_scan_modes: [compliance, full, ultra]
 ```
 
+These values are the defaults. A key the applicable configuration file does not set
+(`references/trust-boundaries.md`, Precedence), or a file with no `grader` block, takes the value
+above; the report's Grading line names the source (`configuration` or `defaults`).
+
 ## Auto-rewrite behavior
 
 When `rewrite_failures: true` (default):
@@ -85,6 +89,7 @@ When `rewrite_failures: false`: the report is produced but not auto-rewritten; f
 ```yaml
 grader:
   enabled: true
+  actor: subagent
   pass_threshold: 8
   compliance_pass_threshold: 9
   findings_evaluated: 11
@@ -96,7 +101,7 @@ grader:
   redaction_hard_fail: false
   redaction_rewrites: 0
   per_finding_scores:
-    sql-injection.query-builder@src/db/users.ts::getUserByEmail: 10
+    sql-injection.query-text@src/db/users.ts::getUserByEmail: 10
     xss.dangerously-set-html@app/components/Comment.tsx::render#innerHtml: 7
   failures_summary:
     - finding: xss.dangerously-set-html@app/components/Comment.tsx::render#innerHtml
@@ -105,7 +110,13 @@ grader:
       action_taken: rewritten_passed
 ```
 
-`per_finding_scores` and `failures_summary` key on the same `ruleId@anchor#instance` identity from `references/finding-identity.md`, not a positional index — this keeps grader scores reconcilable across re-scans, the same way the scan-comparison delta and `.snitch-ignore` triage carry-forward already work.
+When grading does not run, no `grader` block is written. Every report carries the **Grading**
+line of `references/report-template.md` (`ran`, or `did not run:` and the reason) and the
+**Redaction gate** line, so the gate's result is recorded without the grader. When grading runs
+because the mode is required although `enabled` is false, write
+`enabled: true (required by scan mode)`.
+
+`per_finding_scores` and `failures_summary` key on the short form `ruleId@anchor#instance` from `references/finding-identity.md`, not a positional index, so grader scores can be read beside the same Finding in a later scan. A rewrite never changes a Finding's identity fields.
 
 ## Token cost
 
@@ -113,9 +124,40 @@ Typically **15-25%** of the original scan's token cost. It runs at the higher en
 
 ## When the grader is required vs optional
 
-**Required:** the scan mode is in `grader.required_scan_modes`, or the user explicitly asks for grading. This overrides `enabled: false` and `auto_skip_scan_modes`.
+This section owns the grading policy. The mode table in `SKILL.md` summarizes it.
 
-**Otherwise:** grade only when `grader.enabled` is true and the mode is not in `auto_skip_scan_modes`. A customer-facing, pre-deploy, or evidence-package label does not independently override this policy. Redaction remains mandatory.
+Decide in this order and stop at the first line that applies:
+
+1. The user explicitly asks for grading in this scan: grade.
+2. The user explicitly asks for no grading in this scan: do not grade, and say so in the report.
+3. The scan mode is in `grader.required_scan_modes`: grade, even when `enabled` is false or the
+   mode also appears in `auto_skip_scan_modes`.
+4. `grader.enabled` is false, or the mode is in `auto_skip_scan_modes`: do not grade.
+5. Otherwise: grade.
+
+A customer-facing, pre-deploy, or evidence-package label does not change this order. Redaction
+remains mandatory in every case. When no scan mode applies (the user hands in a draft to grade),
+steps 3 and 4 do not apply. When the report has no Findings, the Grading line reads
+`did not run: no Findings`, in every mode.
+
+Suppressed and Needs Review Findings are graded like the main list, under the same severity
+cutoff, and are counted in `findings_evaluated`. The grader may be the agent that wrote the
+report when the host cannot start a separate one; the grader block records it as
+`actor: same agent` (otherwise `actor: subagent`). Either way, grading is not independent verification.
+
+### Severity cutoff
+
+`fail_severity_threshold` is the highest severity that skips grading. With the default `low`,
+Low and Informational Findings are not graded and Medium, High and Critical are. The cutoff
+applies in every mode, including required modes, with two exceptions: Findings in a
+`Type: compliance` category are always graded when grading runs, and an explicit user request to
+grade everything grades everything. Report how many Findings were graded and how many the cutoff
+left ungraded. An ungraded Finding is still reported and still passes the redaction gate.
+
+### What grading is not
+
+A graded report is not an independently verified report. Independent verification is defined in
+`references/host-capabilities.md` and performed only by mode `ultra`.
 
 ## Forbidden claims
 

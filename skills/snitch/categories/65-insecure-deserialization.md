@@ -44,6 +44,27 @@ Category 49 covers XXE specifically. This category covers the broader family: bi
 - Sanitizers and integrity checks looked for and shown absent or bypassable: HMAC/signature verification before the deserialize call, safe-loader option, type allowlist
 - For Java/.NET: whether attacker-selectable class instantiation is possible (no allowlist, `TypeNameHandling` enabled) and any gadget-chain libraries present on the classpath
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. In particular, do not lower a tier
+because the caller must be signed in: the effect is code execution in the server process.
+
+| Evidence | Severity |
+|---|---|
+| A native-object deserializer (`pickle`, `dill`, `jsonpickle`, `Marshal.load`, `ObjectInputStream`, `XMLDecoder`, PHP `unserialize`, the .NET formatter family, `node-serialize`, an unsafe YAML loader) reached by an HTTP body, a query parameter, a cookie or an uploaded file, with no verified signature before the call | **Critical** |
+| The same deserializer reached from a queue payload, a shared cache or a database column, where the trace shows request input is written there | **Critical** |
+| The same deserializer reached from a queue, a cache or a database column whose writers could not all be found | **High** |
+| A type-tagged deserializer on request input with no class allowlist: Jackson default typing or `@JsonTypeInfo` with class names, Json.NET with `TypeNameHandling` other than `None`, `JavaScriptSerializer` with a type resolver, Kryo without registration | **High** |
+| A `phar://` path, or a path a request can turn into one, passed to a PHP file function | **High** |
+| A member of the .NET formatter family present on modern .NET with no traced untrusted input | **Medium** |
+| The Low-confidence case: an unsafe API whose input trace ends before a trust boundary | **Medium**, Low confidence, `needs human verification` |
+
+- A gadget library on the classpath is Evidence. Its absence does not lower a tier, because the
+  class path of a deployed service is larger than the repository shows.
+- An integrity check whose key handling is unclear leaves the tier where it is and lowers
+  confidence to Medium.
+
 ### Confidence Scoring
 - **High**: complete trace from an untrusted source (HTTP input, uploaded file, shared-cache read, externally reachable queue) to an unsafe deserializer with no signature check or safe-loader option anywhere in the path
 - **Medium**: unsafe deserializer confirmed but the input source is only partially traceable (e.g., a queue or database column whose writers could not all be enumerated), or an integrity check exists but its key handling is unclear
@@ -59,4 +80,3 @@ Category 49 covers XXE specifically. This category covers the broader family: bi
 ### Reference
 - CWE-502: Deserialization of Untrusted Data
 - OWASP Top 10:2025 — A08 Software or Data Integrity Failures
-- CVSS 4.0: typically Critical (AV:N, AC:L, RCE)

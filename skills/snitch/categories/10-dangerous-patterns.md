@@ -50,6 +50,27 @@ GraphQL configuration (introspection, depth, complexity) is Category 57 — note
 - Source classification: user-controlled (`req.*` / `params.*` / file content / message payload / agent output) vs internal/trusted (config loader, build script)
 - Sanitizers or validators checked along the path and found absent (allowlist, escaping, safe loader, `execFile` with args array instead of a shell string)
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A request-controlled value reaches shell command text or evaluated code (the eval family, `new Function`, a VM runner, PHP `eval`), and no authentication check is quoted on the path to the sink | **Critical** |
+| The same sink, with an authentication check quoted on the path | **High** |
+| A request-controlled value is the template source, and the Finding quotes the installed engine, its version and the configuration that lets a template reach host code | Rated by the two rows above |
+| A request-controlled value is the template source, and the engine's capabilities are not established | **High** |
+| A request-controlled value selects a module, class or method to load or call (`import()`, `importlib.import_module`, `constantize`, `send`) with no allow-list | **High** |
+| Any row above where the only quoted source is a message payload, a file's content or agent output that an administrator or an internal service supplies | One tier below the row it would otherwise meet |
+
+- A route whose registration is outside the files read has no quoted authentication check. A guard
+  that is assumed and not quoted does not move the Finding to the second row.
+- A source that cannot be traced lowers confidence, not severity. A Low-confidence sink takes the
+  tier it would meet if its source were request-controlled.
+- A build script, a static command and `JSON.parse` alone are Passes under NOT Vulnerable, not
+  lower tiers.
+
 ### Confidence Scoring
 - **High**: Complete trace from a user-controlled source (`req.*`, `params.*`, uploaded file content, message payload) to the eval/exec sink with no sanitizer on the path.
 - **Medium**: The source and path are established, but an effective protection's coverage or the installed runtime capability remains unclear. If unverified upstream callers prevent establishing the source, use Low instead.

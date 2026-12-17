@@ -105,3 +105,11 @@ Where a type of processing, in particular using new technologies and taking into
 ### Notes
 
 [Add auditor notes, remediation timelines, or compensating controls here.]
+
+---
+
+## Findings outside the template's mapped controls
+
+List here every Finding in the audit report whose category no section above maps, with the control its category file names. No Finding the audit report counts is left out of this document. Write "none" when every Finding is cited above.
+
+- Findings: [Evidence]

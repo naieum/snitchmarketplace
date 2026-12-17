@@ -18,9 +18,8 @@
 
 ### Actually Vulnerable
 
-These are candidate compliance gaps, not legal determinations. Confirm applicability and relevant exceptions with supplied policy evidence; unknown applicability is Low confidence + `needs human verification`. Severity headings below are triage defaults, not automatic CVSS ratings. For an applicable erasure request where deactivation retains identifiable data, use High for the supported privacy gap; do not assign Critical or invent an exploitation-based CVSS score from the article reference alone. A scoped erasure Pass cannot certify legal compliance.
+These are candidate compliance gaps, not legal determinations. Confirm applicability and relevant exceptions with supplied policy evidence; unknown applicability is Low confidence + `needs human verification`. The tier of each item is set by the Severity section below; do not invent an exploitation-based CVSS score from an article reference alone. A scoped erasure Pass cannot certify legal compliance.
 
-#### Critical
 - **Consent-dependent** processing with no consent check (Art 6(1)(a)). This is narrow on purpose:
   Art 6 offers six lawful bases, and contract (6(1)(b)) and legitimate interest (6(1)(f)) cover
   ordinary account signup, order fulfilment, and security logging. A registration form with no
@@ -43,14 +42,10 @@ These are candidate compliance gaps, not legal determinations. Confirm applicabi
   - File generation: `csv`, `json`, `pdf`, `zip` exports of user data
   - If ANY export mechanism exists (regardless of naming), it satisfies Art 20
 - EU user data sent to non-EU endpoints without transfer safeguards (Art 44-49)
-
-#### High
 - Collecting unnecessary fields (SSN, DOB when not business-required) (Art 5)
 - Personal data without `ttl`, `expiresAt`, or cleanup jobs (Art 5)
 - PII sent to external APIs without consent verification (Art 44)
 - Analytics or tracking initialized without consent banner check (Art 7)
-
-#### Medium
 - No `anonymize`, `pseudonymize`, or `hash` functions for analytics data (Art 25)
 - Cookie consent not verified before setting non-essential cookies
 
@@ -77,6 +72,25 @@ These are candidate compliance gaps, not legal determinations. Confirm applicabi
 - The specific GDPR article violated (Art 5, 6, 7, 17, 20, 25, 33, 44-49) named in the finding
 - The consent/safeguard checked and found absent (no consent gate before collection or analytics init, no CMP integration, no transfer safeguard)
 - Impact link: which personal data of EU users is affected and where it flows
+
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. Nothing in this category is
+Critical: each item is a privacy gap, not a route an attacker takes.
+
+| Evidence | Severity |
+|---|---|
+| Consent-dependent processing with no consent gate on the path, where the data is special-category (Art 9) or goes to a third party for that party's own purposes | **High** |
+| Any other consent-dependent processing with no consent gate: marketing enrolment, non-essential cookies, tracking or analytics started before consent, ad personalisation, profiling, personal data sent to an external API | **Medium** |
+| No erasure capability for personal data, or an erasure path that deactivates or soft-deletes and leaves identifiable data in a declared store (Art 17) | **High** |
+| No export capability (Art 20) | **Medium** |
+| EU personal data sent to a non-EU endpoint with no transfer safeguard in evidence (Art 44-49) | **Medium** |
+| A sensitive field collected with no business use in the code (SSN, date of birth) (Art 5) | **Medium** |
+| Personal data with no `ttl`, `expiresAt` or cleanup job (Art 5) | **Low** |
+| No anonymization or pseudonymization of analytics data (Art 25) | **Low** |
+
+Unknown applicability lowers confidence, not severity.
 
 ### Confidence Scoring
 - High: personal data collection/transfer confirmed at file:line with the safeguard verifiably absent — for Art 17/20, only after the broad multi-pattern search found no mechanism under any naming

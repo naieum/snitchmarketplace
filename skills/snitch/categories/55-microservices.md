@@ -28,10 +28,10 @@
 **Istio/Linkerd/Envoy Configuration:**
 - Istio `PeerAuthentication` with `mtls.mode: DISABLE` or `PERMISSIVE` in production
 - Missing Istio `AuthorizationPolicy` (all traffic allowed by default)
-- Istio `AuthorizationPolicy` with `action: ALLOW` and empty `rules` (allows everything)
+- Istio `AuthorizationPolicy` with `action: ALLOW` and a rule that matches every request: `rules: - {}`, or a rule with no `from`, `to` or `when`. An ALLOW policy with no `rules` at all (`spec: {}`) is the opposite: it matches nothing, and it is the deny-by-default baseline, not a Finding
 - Linkerd without `linkerd.io/inject: enabled` annotation on deployments
 - Envoy configuration with `transport_socket` missing TLS context
-- Istio `DestinationRule` without `trafficPolicy.tls.mode: ISTIO_MUTUAL`
+- Istio `DestinationRule` that turns mutual TLS off toward an in-mesh workload: `trafficPolicy.tls.mode: DISABLE`, or `SIMPLE` where the server side expects mesh certificates. A `DestinationRule` with no `tls` block is not a Finding by itself: with automatic mutual TLS (on by default in Istio; `meshConfig.enableAutoMtls: false` turns it off) client sidecars send mutual TLS to workloads that have a sidecar, and a `DestinationRule` that does set client TLS is always used in its place. Establish the mesh setting and the Istio version from the repository; when neither is in scope, say so and leave the missing `tls` block as an observation (Istio 1.24 documentation and API reference, read 2026-12-16)
 - Service mesh bypass: pods communicating directly instead of through the sidecar proxy
 
 **gRPC Security:**
@@ -94,13 +94,14 @@
 - Consul service registry accessible without ACL tokens -- any client can register or deregister services
 - External API calls without timeout or circuit breaker -- one slow dependency can cascade failures across all services
 - Kubernetes pod with `hostNetwork: true` -- bypasses network policies and can access host network interfaces
-- Istio `AuthorizationPolicy` with empty rules and `action: ALLOW` -- allows all traffic
+- Istio `AuthorizationPolicy` with `action: ALLOW` and an empty rule (`rules: - {}`) -- allows all traffic
 - gRPC reflection enabled in production -- allows enumeration of all service methods and message types
 
 ### NOT Vulnerable
 - Services within the same trust boundary with network-level isolation (VPC, security groups) and mutual authentication
 - Development and local environments (Docker Compose for local dev)
 - Istio with `STRICT` mTLS mode and `AuthorizationPolicy` restricting traffic to specific source principals
+- Istio `AuthorizationPolicy` with no `rules` (`spec: {}`): it allows nothing, so a request that no other ALLOW policy matches is denied
 - Kubernetes namespace with default-deny `NetworkPolicy` and explicit allow rules for required communication
 - gRPC with TLS and per-RPC authentication interceptors
 - Per-service credentials managed by a secrets manager with automatic rotation
@@ -120,20 +121,56 @@
 8. Is this a development/local environment where these controls are not expected?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
-1. [ ] Confirmed service-to-service calls use plaintext HTTP (not HTTPS or mTLS)
-2. [ ] Verified no authentication headers, tokens, or client certificates on inter-service requests
-3. [ ] Checked Kubernetes manifests for `NetworkPolicy` resources with default-deny posture
-4. [ ] For Istio, verified `PeerAuthentication` mode is not `STRICT` and `AuthorizationPolicy` is missing or permissive
-5. [ ] Confirmed gRPC connections use TLS credentials (not `insecure` or `WithInsecure`)
-6. [ ] Verified credentials are per-service (not a single shared key across all services)
-7. [ ] Checked if this is a production environment (not local docker-compose development)
+A Finding rests on the items below that belong to its own check. It does not need all seven. Establish each item that applies and quote it:
+1. [ ] Transport: the call or listener is plaintext (`http://`, an insecure gRPC channel or server), and no mesh sidecar carries it over mTLS
+2. [ ] Authentication: no authentication header, token or client certificate on the inter-service request, and no mesh `AuthorizationPolicy` restricting the callee to named principals
+3. [ ] Segmentation: the namespace's manifests searched for `NetworkPolicy` resources, with the result (none, allow-all, or no default-deny)
+4. [ ] Istio: the `PeerAuthentication` mode quoted, and the `AuthorizationPolicy` quoted or shown absent
+5. [ ] gRPC: the channel or server credentials quoted (`insecure`, `WithInsecure`, `usePlaintext`, or none)
+6. [ ] Shared credentials: the same key or secret quoted in two or more services
+7. [ ] Every Finding: the evidence that this is a production path (not local docker-compose development)
+
+### Severity
+
+Most Findings here need an attacker who already has a position inside the cluster or the private
+network, so most rows are Medium. Use the first row that the quoted evidence meets. These tiers
+are final: do not apply the adjustments in `references/standards-table.md` on top of them. A path
+the repository does not show to be local development is rated as production.
+
+| Evidence | Severity |
+|---|---|
+| An inter-service listener with no caller authentication, or a service registry with no access control, that an `Ingress`, a `LoadBalancer` or `NodePort` Service, or a gateway route in scope exposes outside the cluster | **High** |
+| A pod with `hostNetwork: true` | **High**, the tier Category 43 gives the same setting. Category 43 owns the Finding when it is selected |
+| An inter-service call or listener with no caller authentication in code or mesh, where the repository shows network isolation that admits only the named peer services (security groups, firewall rules) | **Low** |
+| An inter-service call or listener with no caller authentication: no token, key or client certificate on the request, and no mesh policy that restricts the callee to named principals | **Medium** |
+| Mesh mutual TLS that is optional or off on a production workload: `PeerAuthentication` `PERMISSIVE` or `DISABLE`, a `DestinationRule` that turns mutual TLS off toward an in-mesh workload, a workload with no sidecar or injection annotation in a meshed system | **Medium** |
+| An `AuthorizationPolicy` with `action: ALLOW` and a rule that matches every request; a workload in a mesh with no `AuthorizationPolicy` | **Medium** |
+| A namespace with no `NetworkPolicy`, with no default-deny policy, or with an allow-all policy | **Medium** |
+| A service registry (Consul, Eureka, etcd) with no access control, reachable only inside the cluster | **Medium** |
+| The same token-signing key quoted in two or more services | **Medium** |
+| A plaintext call or listener (`http://`, an insecure gRPC channel or server, an Envoy listener with no TLS context) that no mesh carries over mutual TLS, where the request does carry a caller credential | **Low** |
+| Another credential shared by two or more services: a database account, a static API key, a service-account token | **Low** |
+| gRPC reflection enabled in production | **Low** |
+| An outbound call with no timeout or deadline, no retry limit, no circuit breaker or no bulkhead | **Low** |
+| Service discovery with no access control and no registry in scope; a direct URL where a discovered service name is expected | **Low** |
+
+- **One call, one Finding.** A plaintext channel that also carries no caller credential is one
+  Finding at its anchor, at Medium by the fourth row. The plaintext-only row is for a call that
+  authenticates the caller and still sends it in the clear.
+- **Isolation is evidence, not an assumption.** The Low row for an isolated network needs the
+  rule quoted that admits only the peers. "It runs in a VPC" with no rule in scope does not meet
+  it. That case is rated by the row it would otherwise meet, at Low confidence (see Confidence
+  Scoring).
+- **Two resources, two Findings.** A permissive `PeerAuthentication` and an allow-all
+  `AuthorizationPolicy` in one namespace are two Findings, each at Medium.
+- A Low-confidence item takes the tier of the row it would meet if the missing control were
+  confirmed absent.
 
 ### Confidence Scoring
 - **HIGH**: Microservices communicate over plaintext HTTP with no authentication. Kubernetes namespace has no `NetworkPolicy`. Istio mTLS set to `PERMISSIVE`. gRPC server started without TLS in production. Same JWT secret shared across all services.
 - **MEDIUM**: Service-to-service auth exists but uses a shared static API key instead of per-service credentials. Or network policies exist but are overly permissive. Or circuit breakers are missing on some external calls.
-- **LOW**: Inter-service communication lacks explicit auth in code but runs within a VPC with security groups providing network-level isolation. Or this is a docker-compose local development setup.
-- **SKIP**: Services use mTLS via Istio STRICT mode with AuthorizationPolicy. Kubernetes has default-deny NetworkPolicy. Per-service credentials from secrets manager. Circuit breakers on all external calls. Or application is monolithic (not microservices).
+- **LOW**: The control that would decide the Finding (mesh policy, namespace `NetworkPolicy`, network isolation) is managed outside the repository and was not read, or the files do not show whether the path is production: tag `needs human verification` and name what to read. A call with no caller authentication inside a network whose isolation rules are quoted from the repository is not a Low-confidence item: everything about it is known. It is a Finding at the confidence its evidence supports and at Low severity (see Severity). A setup the repository shows to be local development only is a Pass (see NOT Vulnerable), not a Low Finding.
+- **Not a Finding**: record a Pass with evidence for each check that ran clean, and a Skip with its reason only where the category has no surface in the project. The clean cases: Services use mTLS via Istio STRICT mode with AuthorizationPolicy. Kubernetes has default-deny NetworkPolicy. Per-service credentials from secrets manager. Circuit breakers on all external calls. Or application is monolithic (not microservices).
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

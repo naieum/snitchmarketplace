@@ -18,9 +18,9 @@
 - Redis connection strings in `NEXT_PUBLIC_*` variables
 
 #### High
-- No authentication on Redis commands (open Redis instance)
+- No authentication on Redis commands (open Redis instance). The evidence is in the repository or the check is a Skip: client options or a connection URL for a non-local host with no password, ACL user or client certificate; a `redis.conf`, compose service or manifest with `protected-mode no`, or with no `requirepass` and no ACL file on a port published beyond the host. A client that reads its whole URL from the environment shows neither state
 - Storing sensitive data (tokens, PII) without encryption
-- Cache keys predictable from user input (cache poisoning)
+- Cache key built from request-controlled input that omits the identity or tenant the value belongs to, so one caller can read or overwrite another's entry. A key built from a server-side session or user ID is not this Finding, however guessable the ID. Shared response caches belong to Category 73
 
 #### Medium
 - No TTL on cached sensitive data
@@ -43,6 +43,22 @@
 - The sensitivity of the cached data (tokens/PII vs public), established from the value being stored — not just the key name
 - The missing control quoted absent at the call site (no encryption, no TTL, cache key derived from raw user input)
 - Impact link: how the weakness is reachable (exposed credential, unauthenticated instance, predictable/poisonable cache key)
+
+### Severity
+
+The Critical, High and Medium lists under Actually Vulnerable are this category's tiers. They are
+final: do not apply the adjustments in `references/standards-table.md` on top of them. Two items
+can describe one call. Use the first row that the quoted evidence meets.
+
+| Evidence | Severity |
+|---|---|
+| A Redis token, password or connection string in client code or a `NEXT_PUBLIC_*` variable | **Critical** |
+| A token, credential or personal data stored unencrypted, as one field or inside a serialized object | **High**. The "serializing full objects" item is not a second Finding for the same call |
+| An encrypted value that serializes a whole object, where the object carries sensitive fields that no reader of that key uses | **Medium** |
+| A sensitive value, encrypted or not, stored with no expiry | **Medium** |
+
+Encryption and expiry are separate controls. A plaintext sensitive value with no expiry meets the
+second and the fourth row; the missing expiry is rated Medium wherever it is reported.
 
 ### Confidence Scoring
 - High: Redis credential unambiguously in client-delivered code, or a sensitive value verifiably cached in plaintext at the quoted call site

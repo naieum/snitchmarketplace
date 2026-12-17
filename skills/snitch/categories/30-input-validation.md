@@ -22,7 +22,7 @@
 ### Actually Vulnerable
 - `fs.readFile(path.join(baseDir, req.query.file))` without sanitizing `../` sequences
 - `Object.assign(config, req.body)` allowing `__proto__` pollution
-- A body parser whose cap is **explicitly raised** far beyond what the route consumes. The finding is the disproportion, not the presence or absence of the option — compare the configured cap against the largest field the handler actually reads. Severity Medium (CWE-770 / CWE-400, resource exhaustion), High when the route is unauthenticated and unthrottled
+- A body parser whose cap is removed, or **explicitly raised** far beyond what the route's payload needs. The finding is the disproportion, not the presence or absence of the option — compare the configured cap against the largest field the handler actually reads. The tier is in the Severity section below (CWE-770 / CWE-400, resource exhaustion)
 - `lodash.merge(defaults, userInput)` with unsanitized user input
 
 ### NOT Vulnerable
@@ -49,6 +49,21 @@ A finding's Evidence block must show:
 - The traced variable path from source to sink, hop by hop (e.g., `req.query.file` → `path.join` → `fs.readFile`)
 - Sanitizers checked along the path and shown absent: `path.resolve` + base-dir/allow-list check, explicit property picking, schema validation (Zod/Joi/Yup), body size limits
 - Source classification: user-controlled (`req.*`, params, user config) vs. hardcoded/internal — an internal source is not a finding
+
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A request value reaches a file system read or write path with no base-directory or allowlist check, on a route with no authentication check quoted | **Critical** |
+| The same traversal on a route with an authentication check quoted | **High** |
+| A request body or user-supplied object reaches `Object.assign`, a spread or a recursive merge with no property filtering or schema (prototype pollution) | **High** |
+| A body parser cap removed, or explicitly raised far beyond what the route's payload needs | **Medium**, with or without authentication on the route: the bound is absent or disproportionate, the same tier Category 29 gives a disproportionate upload bound |
+| A request value interpolated into a log line with no newline stripping (log forging) | **Low** |
+
+An untraced source lowers confidence, not severity.
 
 ### Confidence Scoring
 - **High**: complete source→sink trace from user input with no sanitizer on the path (e.g., `req.query.file` into `path.join` into `fs.readFile`; `Object.assign(config, req.body)`)

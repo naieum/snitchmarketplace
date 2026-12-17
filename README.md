@@ -54,7 +54,7 @@ Then ask in plain words: *"run a snitch security scan."*
 
 | Skill | Version | What it does | Links |
 |---|---|---|---|
-| [`snitch`](skills/snitch) | 9.8.0 | Is your AI-written code secure? Scans it for real vulnerabilities and proves each one with file and line evidence. | [Site](https://snitchplugin.com/security) · [Docs](https://snitchplugin.com/docs/security) |
+| [`snitch`](skills/snitch) | 10.0.0 | Is your AI-written code secure? Scans it for real vulnerabilities and proves each one with file and line evidence. | [Site](https://snitchplugin.com/security) · [Docs](https://snitchplugin.com/docs/security) |
 | [`snitch-marketing`](skills/snitch-marketing) | 1.20.0 | Why isn't your site ranking or converting? Audits your SEO, AI-search visibility, page speed, and how well the pages persuade, with evidence for every finding. | [Site](https://snitchplugin.com/marketing) · [Docs](https://snitchplugin.com/docs/marketing) |
 | [`snitch-ada`](skills/snitch-ada) | 0.2.0 | Could someone sue you over your site, or just not be able to use it? Checks every page against the WCAG 2.2 AA accessibility standard, tells you which laws apply to you, and checks whether your code is ready for other languages. | [Site](https://snitchplugin.com/ada) · [Docs](https://snitchplugin.com/docs/ada) |
 | [`snitch-voice`](skills/snitch-voice) | 0.2.0 | Can a caller talk your AI phone agent into moving money, dialing out, or leaking keys? Audits the whole call path, from the carrier webhook to the recording, and proves each finding with file and line evidence. | [Site](https://snitchplugin.com/voice) · [Docs](https://snitchplugin.com/docs/voice) |

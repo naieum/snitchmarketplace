@@ -11,10 +11,16 @@ re-deriving context from the diff alone.
 
 ## When surfaced
 
-Optional, offered at scan start for a Full System Scan or when the user asks for a thorough/audit
-scan. Skip for a quick single-file or tightly-scoped scan (say so). The output is a short
+Optional, offered at scan start for modes `full` and `ultra` and when the user asks for a
+thorough/audit scan. Skip for a quick single-file or tightly-scoped scan (say so). The output is a short
 `THREAT_MODEL.md` (or a section prepended to the report) that the discovery + severity steps read.
 It does not add a category and does not gate the scan — it sharpens it.
+
+Offering means printing one line in the visible scan-start output, beside the scan plan; a
+metadata line alone is not an offer. The offer never blocks the scan. When the user declines, or the host cannot take an answer, no
+model is produced, the scan proceeds, and the report's Audit metadata records
+`Threat model: offered, not produced`. Mode `ultra` makes the same offer, including when
+verification is unavailable.
 
 ## What to produce (keep it short — one page)
 
@@ -71,9 +77,3 @@ high-value when it defeats a control protecting a listed asset across a trust bo
   require Rule 1 + Rule 7 evidence.
 - Treating an assumption ("internal-only") as fact when the repo shows otherwise — that gap is
   itself a finding.
-
----
-
-*Repo-scoped threat-model phase + controls/assets catalog informed by OpenAI's codex-security
-threat-model skill, reimplemented as an optional, evidence-grounded, defensive pre-scan step under
-snitch's rules. The produced THREAT_MODEL.md is customer-facing; this spec is internal.*

@@ -82,8 +82,30 @@ comparison, is a finding — and the same line of code flips between the two on 
 - The attacker-controllable side: where the compared value enters (`req.body`, `$_POST`, params) and whether its type can be shaped by the attacker (array vs string vs number, Symbol vs String)
 - Mitigations checked and shown absent: no strict equality, no schema/type validation before the comparison, no constant-time comparator, no library verifier (`bcrypt.compare`, `argon2.verify`)
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. "Live" means the coercion gives the
+permissive result on the runtime version the repository states, by the tables above.
+
+| Evidence | Severity |
+|---|---|
+| A loose comparison or a non-strict membership test decides authentication or privilege; the traced source lets the caller choose the value's type; the bypass is live and works for any account; and the path needs no prior authentication | **Critical** |
+| The same bypass on a path the caller must already be signed in to reach | **High** |
+| `==` or `!=` between two hexadecimal digests (`md5`, `sha1`) in a password or token check | **High**. The bypass needs the stored digest to have the `0e` form, so it reaches some accounts and not every account |
+| A numeric column compared with a request string that the database coerces, so the query matches rows the caller did not name | **Medium** |
+| A secret compared with `==` where both operands are strings and no coercion applies: the timing side channel only | The tier Category 50's Severity table gives the same comparison: **Medium**, or **Low** with a rate limit quoted on the path. Category 50 owns the Finding when it is selected |
+| A loose comparison on a security decision whose bypass depends on a runtime version no file in scope states | The tier of the row it would meet on the oldest supported version, at Low confidence with `needs human verification` |
+| The Low-confidence case: the source or the coercion path of a type-confusion bypass could not be traced. Never this row for a secret compared with `==`: its timing side channel does not depend on any coercion path and takes the timing row above | **Medium**, Low confidence, `needs human verification` |
+
+- The parser decides the first two rows. Quote where the value is parsed (JSON or form encoding)
+  and the type the bypass needs.
+- A Medium-confidence item (type control unconfirmed through a framework layer) takes the tier of
+  the row it would meet if the caller controls the type.
+- `declare(strict_types=1)` and a `string` parameter type do not change any row.
+
 ### Confidence Scoring
-- **High**: loose comparison on a security decision where the compared value traces to request input with no type pinning (e.g., PHP `==` on a token, JS `==` role check on `req.body`), or a secret compared with plain `==` on a reachable auth path
+- **High**: loose comparison on a security decision where the compared value traces to request input with no type pinning (e.g., PHP `==` on a token, JS `==` role check on `req.body`), or a secret compared with plain `==` on a reachable auth path. The timing side channel of a secret compared with `==` is certain from the quoted comparison alone: it is High when the comparison and the secret it reads are quoted, whatever the token format or the type the caller can send
 - **Medium**: loose comparison on a security-relevant value but attacker type control unconfirmed (value passes through a framework layer that may coerce), or a non-constant-time secret comparison whose reachability is unclear
 - **Low**: loose equality on values that appear internally generated or already type-validated upstream, where the coercion path could not be traced — tag `needs human verification`
 
@@ -99,4 +121,3 @@ comparison, is a finding — and the same line of code flips between the two on 
 - CWE-1024: Comparison of Incompatible Types
 - CWE-208: Observable Timing Discrepancy (for secret comparison without constant-time)
 - OWASP Top 10:2025 — A07 Identification and Authentication Failures
-- CVSS 4.0: typically High to Critical on auth paths (AV:N, AC:L, auth bypass)

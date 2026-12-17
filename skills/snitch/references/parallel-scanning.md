@@ -1,8 +1,10 @@
 # Parallel category scanning (subagent fan-out)
 
-The fan-out mechanics for scanning category batches across subagents. Any scan mode uses this
-automatically when 4 or more categories are selected and the host can spawn subagents; it is also
-the Phase 1 primitive of the Ultra flow (`references/ultra-scan.md`).
+The fan-out mechanics for scanning category batches across subagents. Every scan mode except
+`diff` uses this when 4 or more categories are selected and the host can spawn subagents; it is
+also the Phase 1 primitive of the Ultra flow (`references/ultra-scan.md`). Mode `diff` is always
+sequential. `references/host-capabilities.md` owns what happens when subagents are unavailable:
+the scan runs sequentially and must reach the same Findings.
 
 **Batching is not verification.** This reference makes a scan faster, not more verified. The
 adversarial verifier pass (fresh-context subagents attempting to refute each serious candidate)
@@ -39,11 +41,11 @@ After all batches return:
 1. Collect all candidates into a single list.
 2. In mode `ultra` only: run the Phase 2 verifier step in `references/ultra-scan.md` before reporting.
 3. Sort by severity (Critical > High > Medium > Low).
-4. Remove exact duplicates (same file:line:CWE) and group identical CWE + pattern findings.
+4. Remove exact duplicates: candidates with the same canonical identity (`references/finding-identity.md`). Two candidates on the same line with different instances are siblings, not duplicates. Keep both. Group identical CWE + pattern findings for display only.
 5. Proceed to report generation with the merged list.
 
 ## When NOT to use
 
-- 3 or fewer categories: sequential is fine.
+- 3 or fewer categories: scan sequentially. In mode `ultra` the verifiers still run (`references/ultra-scan.md`).
 - Host has no subagent support: scan sequentially.
-- Mode `diff`: usually fast enough sequentially.
+- Mode `diff`: always sequential.

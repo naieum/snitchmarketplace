@@ -19,8 +19,14 @@ limiting are not included**, and the standout sink is server-side template injec
 
 ## Framework auto-protections (do NOT flag these)
 
-- **Jinja auto-escapes** in `.html` templates — `{{ value }}` is safe; the sinks are
-  `render_template_string` with input (SSTI), `Markup`, and `|safe` (02, 10).
+- **Jinja auto-escapes by template name.** Flask turns autoescaping on for templates whose name
+  ends in `.html`, `.htm`, `.xml`, `.xhtml` or `.svg`, and for `render_template_string`; there
+  `{{ value }}` is escaped. A template under any other name (`.jinja2`, `.j2`, `.txt`) is rendered
+  **without** escaping unless the app overrides `select_jinja_autoescape` or the template wraps the
+  output in `{% autoescape true %}`, so `{{ value }}` in such a template served as HTML is an XSS
+  sink (02). Read the name passed to `render_template` before clearing or flagging an expression.
+  The other sinks are `render_template_string` with input in the template source (SSTI), `Markup`,
+  and `|safe` (02, 10).
 - Flask has **no CSRF by default** — its absence on cookie-authenticated forms is a real finding;
   Flask-WTF / `CSRFProtect` is the fix (47).
 - No built-in auth, rate limiting, or security headers — absence is a finding, not a feature
@@ -39,12 +45,8 @@ limiting are not included**, and the standout sink is server-side template injec
 
 ## Forbidden claims
 
-- Flagging `{{ value }}` as XSS — Jinja auto-escapes; the sinks are `render_template_string`/
-  `Markup`/`|safe` (02, 10).
+- Flagging `{{ value }}` in an autoescaped template (see the name rule above) as XSS, or clearing
+  it in a template whose name Flask does not autoescape. The other sinks are
+  `render_template_string`/`Markup`/`|safe` (02, 10).
 - Asserting SSTI without showing user input reaching executable template source, such as `render_template_string`, Jinja `Template(...)` or `from_string(...)` (Rule 7 trace). Fixed-template context data is not that sink.
 - Calling CSRF "missing" without confirming cookie-auth + no `CSRFProtect` (47).
-
----
-
-*Per-stack reference informed by codex-security's curated best-practices model; reimplemented
-evidence-first/defensive, cross-referenced to snitch's category numbers. Internal reference.*

@@ -31,7 +31,8 @@ Internet-facing + unauthenticated is the single biggest multiplier; note it expl
 
 ## The impact axis
 
-Reuse the finding's existing severity tier as impact (1-5): Low=1/2, Medium=3, High=4, Critical=5,
+Informational Findings are left out of this overlay: list them after the ordered Findings. Reuse
+the finding's existing severity tier as impact (1-5): Low=1/2, Medium=3, High=4, Critical=5,
 adjusted up for blast radius (RCE, auth bypass, mass data exposure → 5) or down for a contained,
 single-record effect.
 
@@ -49,7 +50,7 @@ Risk score = Impact × Likelihood (1-25). Map to a tier that drives ordering:
 A Critical-severity finding that is only remotely exploitable (e.g., admin-only, internal tool) can
 land ORANGE, not RED — that is the point of the overlay: it stops a high-CVSS-but-unreachable issue
 from outranking a medium-CVSS-but-trivially-exploitable one. Always show both axes so the ordering
-is auditable: `SQL injection (Impact 4 × Likelihood 5 = 20, RED): unauthenticated /api/search, body.q → db.query, no sanitizer (handler.ts:23→47)`.
+is auditable: `SQL injection (Impact 5 × Likelihood 5 = 25, RED): unauthenticated /api/search, body.q → db.query, no sanitizer (handler.ts:23→47)`.
 
 ## How it presents
 
@@ -63,9 +64,3 @@ Rule 1 violation.
 - A likelihood score not grounded in the finding's trace + context (no guessing exploitability).
 - Promoting likelihood above 1 on a partial / Low-confidence trace.
 - Presenting the risk tier as a CVSS replacement — it is a fix-ordering overlay; keep the CWE/CVSS.
-
----
-
-*Severity × likelihood matrix and GREEN/YELLOW/ORANGE/RED tiers adapted from the Apache-2.0
-`anthropics/knowledge-work-plugins` (legal/legal-risk-assessment + operations/risk-assessment),
-with the likelihood axis re-grounded in Snitch's Rule 7 data-flow trace. Internal reference only.*

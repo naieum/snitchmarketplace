@@ -92,6 +92,27 @@ on its path. Apply the following evidence requirements to the relevant case:
 4. [ ] For mass assignment: identify an unauthorized field the request can write and why field selection or validation does not prevent it
 5. [ ] For page/action Findings: name the protected data or operation reached and the missing server-side enforcement; UI visibility alone is insufficient evidence
 
+### Severity
+
+These tiers cover every part of this category, including "Business Logic Abuse" and "Fail-Open
+Authorization" below. Use the first row that the quoted evidence meets. These tiers are final: do
+not apply the adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A route, exported action or page response that needs no session on its quoted path, and returns or changes another user's or tenant's records or performs an administrator-only operation. This includes a filter that degenerates, or a permission check that grants on error, for a caller with no session | **Critical** |
+| A signed-in caller reaches another user's or tenant's record, protected page data or an administrator-only operation: a missing ownership filter, a missing role check, a session-only check on an admin export, a fail-open check behind a session | **High** |
+| Mass assignment where a field the request can write is a role, a permission flag, an owner or tenant id, a price or a balance | **High** |
+| Mass assignment where the unauthorized fields named are none of those | **Medium** |
+| A price or amount from the request used in a payment, or an order or subscription state set without the payment or prior step being checked | **High** |
+| A business flow with no rate limit, no quantity limit or no idempotency check, where the named gain is volume: invitations sent, coupons redeemed, records exported or created | **Medium** |
+
+- Whether the identifier is sequential or random does not change a tier.
+- A client-side gate, a hidden link or a redirect does not lower a tier. Only a server-side check
+  quoted on the path does.
+- A Medium- or Low-confidence item takes the tier its row gives. The doubt is carried by the
+  confidence.
+
 ### Confidence Scoring
 - **HIGH**: The caller reaches another user's resource, protected page data, or a privileged operation, and the path lacks authorization after checking route, router, and service guards. For mass assignment, identify the unauthorized field write.
 - **MEDIUM**: A concrete protected resource or operation is identified, but enforcement at a named middleware, router, or service layer remains uncertain.

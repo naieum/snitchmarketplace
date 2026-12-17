@@ -30,7 +30,7 @@ a literal-with-binds, not an unparameterized call. Trace first, then classify.
 | `knex.raw(str, [binds])` | `?` binds a value, `??` an escaped identifier. Only the bound positions are protected |
 | `pg` — `client.query(text, values)` | `$1`-style placeholders with a `values` array are bound. The finding is a template literal or concatenation inside `text`. A parameterless literal query is a Pass — a missing `values` array is only relevant when `text` is non-literal |
 | `mysql2` — `conn.execute(sql, params)` | True server-side prepared statement; `?` binds values. It does not support `??` identifier placeholders; choose identifiers through a trusted allow-list |
-| `mysql2` — `conn.query(sql, params)` / `mysql.format(sql, params)` | Client-side interpolation via `SqlString`. The finding is concatenation or template-literal interpolation inside `sql`. `format()` escapes **scalars** — see the non-scalar rule below before passing it |
+| `mysql2` — `conn.query(sql, params)` / `mysql.format(sql, params)` | Client-side interpolation by the driver's escaping library, which differs by installed version (see the non-scalar rule below). The finding is concatenation or template-literal interpolation inside `sql`. `format()` escapes **scalars** — see the non-scalar rule below before passing it |
 | `better-sqlite3` — `db.prepare(sql).run/get/all(params)` | Named (`:name`) and positional (`?`) params bind. The finding is user input inside the `prepare()` string |
 
 Rules the table depends on:
@@ -51,9 +51,18 @@ Rules the table depends on:
   becomes SQL text. Do not flag concatenation reflexively; flag it where it lands in the query
   *string* (`$queryRawUnsafe`, `knex.raw`, driver-level `query(text)`).
 - **MySQL client-side formatting is type-dependent; do not generalize it to all bindings.**
-  `SqlString.escape` (mysql/mysql2 `query`, `format`) expands a plain object into `` `k` = v ``
-  pairs via `objectToValues` and an array into a comma list via `arrayToList` — SQL syntax, not a
-  quoted string. Establish whether the installed request parser permits those shapes and whether
+  What `query` / `format` do with a non-scalar depends on the installed driver and version.
+  `mysql`, and `mysql2` through 3.16.3, format with `sqlstring`: a plain object in a `?` value
+  position becomes `` `k` = v `` pairs and an array a comma list — SQL syntax, not a quoted string.
+  `mysql2` from 3.17.0 formats with `sql-escaper`: a plain object in a value position becomes one
+  quoted string and is not expanded; it is still expanded where the driver's documentation says
+  so, such as a `SET` or `ON DUPLICATE KEY UPDATE` assignment list or a value the code explicitly
+  marks for expansion. Arrays remain comma lists. Establish the installed version from the
+  lockfile, or from the manifest when it pins an exact version, and quote it. A range that spans
+  3.17.0, or no version evidence, leaves the expansion unestablished: Low confidence, tagged
+  `needs human verification`, never a silent Pass. Checked 2026-12-16:
+  [sqlstring](https://github.com/mysqljs/sqlstring/blob/master/README.md),
+  [mysql2 extras](https://sidorares.github.io/node-mysql2/docs/documentation/extras). Establish whether the installed request parser permits those shapes and whether
   the formatter expands them in a way that changes the query's intended predicate. Do not assume
   an Express parser default across versions. For ``format("... id = ?", [req.query.id])``, trace
   the parser and any schema/type conversion before judging the argument.
@@ -102,42 +111,60 @@ bound, and it is a Pass.
 - Source classification: user-controlled (`req.*`, `params.*`, file content, message payload) vs internal/literal
 - If the source could not be fully traced, state where the trace stopped
 
+### Severity
+
+Every Finding in this category is user input that becomes SQL text. The tier is set by how many
+constraints the Finding quotes. Use the first row that the quoted evidence meets. These tiers are
+final: do not apply the adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| The file that holds the sink is not wired into any build target or run script: no import chain from an entry point, absent from the manifest's scripts, or it references models or exports that no longer exist. Quote the build or script evidence | **Informational** |
+| No constraint from the list below is quoted | **Critical** |
+| Exactly one constraint is quoted | **High** |
+| Two or more constraints are quoted | **Medium** |
+
+A constraint counts only when the Finding quotes it at file:line. When the constraint is
+behaviour inside a library (a formatter's escaping), quote the call that invokes it and the
+installed version; the behaviour itself rests on the library's documentation or a user
+statement, named in the Finding. There are four:
+
+1. **Sign-in.** An authentication check runs before the sink on the path the trace followed.
+2. **A restriction beyond sign-in.** A role check that admits administrators or operators only, or
+   a listener or route group that the repository shows is internal-only. An administrator-only
+   route normally quotes both this and the sign-in check, which makes it Medium.
+3. **An expressivity limit.** The caller can change the statement and provably cannot append SQL:
+   the value passes through an escaping identifier quoter (knex `??`, `escapeId`), or a client-side
+   formatter escapes every key and value it expands, so only the predicate changes. This
+   constraint is not counted when the driver configuration allows stacked statements.
+4. **A framework column check.** The framework itself rejects everything but a column reference
+   before it builds the statement: Active Record `order` and `pluck` on Rails 6.1 or later. Quote
+   the version evidence with the call: the lockfile entry, or a manifest constraint whose whole
+   range is 6.1 or later (`~> 7.0`). Without that evidence, or where the
+   value is wrapped in `Arel.sql`, the check is not counted.
+
+None of these is a constraint: an identifier position on its own, a length cap, a schema that
+checks only that the value is a string, a route whose registration is outside the files read, or a
+guard that is assumed and not quoted. If you cannot point to the guard, the Finding stays at the
+tier its quoted evidence gives.
+
+- **Position is not expressivity.** A `Prisma.raw` / `sql.raw` in an `ORDER BY` earns no
+  constraint: `raw` splices arbitrary text, so `?sort=id) UNION SELECT ...` is not confined to a
+  column name. An identifier position counts only when something escapes the identifier.
+- **Unreachable code is not a guard.** Establish the first row from the build and script graph,
+  never from "it looks unused", and say so in the Finding: dead code gets wired up.
+- **The connecting role sets the impact line, not the tier.** Read the role the application
+  connects as and the driver's statement options, as `categories/17-database.md` describes under
+  "Connection role and driver settings". When the role is a superuser or holds a host-reaching
+  grant, say so in the Finding: the injection reaches server files or program execution on the
+  database host. Category 17 owns the role and driver Findings. Do not report them twice.
+- **An untraceable source lowers confidence, not severity.** A Low-confidence slot takes the tier
+  it would meet if its source were request-controlled. State the potential impact and the unknown
+  preconditions; do not imply confirmed exploitation.
+
 ### Confidence Scoring
 
-**Severity ladder** (SKILL.md requires Severity + CVSS on every finding):
-- **Critical** (CVSS ~9.0-9.8) — user input becomes SQL text on a reachable, unauthenticated path: concatenation into a raw query, `$queryRawUnsafe` with a built string, `Prisma.raw` on a request value
-- **High** (CVSS ~7.0-8.9) — same splice with one evidenced reachability or expressivity constraint under the precedence rule below; an identifier position alone is not such a constraint
-- **Medium** (CVSS ~4.0-6.9) — remaining SQL influence is demonstrably constrained or the sink is reachable only from an internal/admin surface; apply the precedence rule below. The mere presence of a length cap or schema is not a severity reduction
-- An untraceable source lowers **confidence**, not severity by itself. State potential impact and the unknown preconditions; do not imply confirmed exploitation
-
-**Precedence — apply in this order, or two auditors will grade the same finding differently.**
-Start at **Critical** based on the *sink form* alone. Then downgrade **one tier per reachability
-constraint you have actually evidenced** — either *reachability* (an auth gate you located, an
-internal-only surface) or *expressivity* (the attacker can influence the statement but provably
-cannot append arbitrary SQL — e.g. the value passes through an escaping identifier quoter such as
-knex's `??`). Never downgrade on an assumed constraint: if you
-cannot point to the guard, the finding stays at its sink-form tier.
-
-A third axis, distinct from both: **unreachable entrypoint** — the file containing the sink is not
-wired into any build target or run script (no import chain from an entrypoint, absent from
-`package.json` scripts, referencing models or exports that no longer exist). This is evidence the
-code never executes, which is not a guard and not an expressivity limit. Establish it from the build
-and script graph, never from "it looks unused", and say so in the finding — dead code gets wired up.
-
-**Position is not expressivity.** A `Prisma.raw` / `sql.raw` in an `ORDER BY` is **Critical**, not
-High: `raw` splices arbitrary text, so `?sort=id) UNION SELECT ...` is not confined to a column
-name. Being in an identifier position only earns a downgrade when something *escapes* the identifier
-(`??`, `escapeId`, an allow-list lookup). Unescaped `raw` anywhere is full statement control.
-
-**The connecting role sets the impact line.** Read the role the application connects as and the
-driver's statement options, as `categories/17-database.md` describes under "Connection role and
-driver settings". When the role is a superuser or holds a host-reaching grant, say so in the
-finding: the injection reaches server files or program execution on the database host. When
-the driver allows stacked statements, do not grant an expressivity downgrade for "read-only
-position": the attacker can end the statement and start another. Category 17 owns the role and
-driver findings. Do not report them twice.
-
-Severity is about the sink and its reachability; Confidence below is about how completely you traced it. Rate them independently.
+Severity is about the sink and its reachability; confidence is about how completely you traced it. Rate them independently.
 
 - **High** — complete trace from a user-controlled source to the raw SQL sink with no parameterization or escaping on the path
 - **Medium** — interpolation into SQL is confirmed at the sink, but the value's source is partially traced (e.g. crosses a module boundary where the caller couldn't be confirmed as user-controlled)

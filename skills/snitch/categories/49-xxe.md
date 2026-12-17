@@ -98,14 +98,41 @@ satisfy "confirm the parser receives untrusted input" — there is nothing to tr
 reason to withhold the finding. The misconfiguration is provable from the call itself: report it,
 state that reachability is unverified, and lower the *likelihood* rather than dropping the finding.
 A parser that opts into entity substitution is misconfigured regardless of who calls it.
+Confidence for such a Finding is Medium, with the sentence `reachability unverified: no caller in
+scope`. It is not Low and does not take the `needs human verification` tag, because the
+misconfiguration itself is proven from the quoted call. When a caller in scope, or the request
+context, shows that the input comes from outside, confidence is High.
+
+**Counting.** One parser is one Finding, however many opt-ins it sets. Two properties on one
+`DOMDocument` (`substituteEntities` and `resolveExternals`), a flag together with a property, or
+`resolve_entities=True` together with `no_network=False` on one `XMLParser`, all switch on the
+same mechanism for the same parser: external entity processing. Report one Finding at the function
+that configures and runs that parser, and name every opt-in in its Evidence. Do not split them
+into sibling Findings with instances. Two functions that each configure a parser are two Findings,
+and an XML Finding and a YAML Finding in one file are two Findings.
 
 **Tag the right CWE.** This category covers two mechanisms: XML external entities (**CWE-611**) and
 unsafe deserialization of YAML and similar formats (**CWE-502**). The manifest anchor is CWE-611;
 override it to CWE-502 for a YAML/loader finding, which involves no XML and no entities. Labelling a
 Python object-construction RCE as "XML External Entity" is wrong in the report, the SARIF and the ticket.
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them.
+
+| Condition | Severity |
+|---|---|
+| A YAML or similar loader that can call constructors or callables chosen by the input while it loads (PyYAML `UnsafeLoader`, `Loader`, `yaml.unsafe_load`) | Critical: loading the document runs code |
+| A loader that builds language-specific values the input chooses (functions, regular expressions) that run only if the application later calls or coerces them (js-yaml 3 bare `load()`) | High |
+| An XML parser with external entity processing switched on (the opt-ins listed above, or a parser whose default is unsafe) | High: local file read and server-side requests |
+| Entity expansion that is limited to internal entities, with external loading evidenced as off | Medium: denial of service only |
+| User-supplied XSLT stylesheets | High |
+
+No caller in scope does not change the tier. It changes confidence, as stated under Context Check.
+
 ### Evidence Chain
-Before reporting, verify ALL of these:
+These are separate checks. Before reporting a Finding, verify each item that applies to it:
 1. [ ] Confirmed the XML/YAML parser receives user-supplied or external input (not hardcoded/internal data)
 2. [ ] Verified external entity expansion or DTD processing is enabled (not disabled by parser configuration)
 3. [ ] Checked if safe alternatives are used (`defusedxml` in Python, `yaml.safe_load()`, `FAILSAFE_SCHEMA`)
@@ -117,7 +144,7 @@ Before reporting, verify ALL of these:
 - **HIGH**: XML parser processes user-supplied input with external entity expansion enabled (e.g., Java `DocumentBuilderFactory` without `disallow-doctype-decl`, Python `lxml.etree.parse()` with `resolve_entities=True`, Node.js `libxmljs` with `noent: true`). Or `yaml.load()` used without `SafeLoader`.
 - **MEDIUM**: XML parser is used on external input but entity expansion settings are ambiguous (default settings that vary by library version). Or YAML parsing uses unsafe loader but the input source is partially trusted.
 - **LOW**: XML parser is used but only on hardcoded or internally-generated XML (no user input vector). Or the parser's default settings are safe but the code does not explicitly disable entities.
-- **SKIP**: Application does not parse XML or YAML from external sources. JSON-only APIs. Or `defusedxml` is used in Python. Or Go `encoding/xml` standard library is used (safe by default).
+- **Not a Finding**: record a Pass with evidence for each check that ran clean, and a Skip with its reason only where the category has no surface in the project. The clean cases: Application does not parse XML or YAML from external sources. JSON-only APIs. Or `defusedxml` is used in Python. Or Go `encoding/xml` standard library is used (safe by default).
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

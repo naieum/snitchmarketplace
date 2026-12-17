@@ -55,7 +55,28 @@
 - Validation checked along the path and found absent or weak (allow-list check, proper URL parsing vs string `includes`) — or, for a Pass, the allow-list's file:line
 - Source classification: user-controlled (`req.*`, `params.*`, file content, agent output) vs hardcoded/env-based
 - Whether the validation, if any, handles IP bypass formats and re-checks the resolved address on every redirect hop
-- For a metadata-reachable finding: whether a stealable instance-profile / service-account token is attached, and what Category 43 found (or did not find) about IMDSv2 and egress policy — this is what separates a Medium from a Critical
+- For a metadata-reachable finding: whether a stealable instance-profile / service-account token is attached, and what Category 43 found (or did not find) about IMDSv2 and egress policy — this decides the first row of the Severity table
+
+### Severity
+
+Rate the Finding by what the caller gets back and what the request can reach. A host check that
+does not hold (a substring or prefix match, a denylist on the hostname string and not the resolved
+address, a check that is not repeated on each redirect hop) is rated as no check. Use the first
+row that the quoted evidence meets. These tiers are final: do not apply the adjustments in
+`references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A request-controlled URL is fetched with no host restriction that holds; the response body is returned to the caller; and the repository shows both that the workload runs with an instance profile or a service-account token and that its metadata endpoint is unprotected (IMDSv1 allowed, or no token requirement and no egress rule declared for it) | **Critical** |
+| A request-controlled URL is fetched with no host restriction that holds, and the response body, or an error that carries it, is returned to the caller or rendered into an output the caller receives (a preview, an image, a PDF) | **High** |
+| A request-controlled URL is fetched with no host restriction that holds, and the response body does not reach the caller: nothing is returned (a webhook or callback delivery), or only the status code, headers or timing are | **Medium** |
+
+- The metadata evidence for the first row is quoted from infrastructure files in scope. When those
+  files are not in scope, the first row is not met; say that the metadata protection is unknown.
+- A forwarded metadata header (`Metadata-Flavor: Google`, `Metadata: true`) from request input is
+  rated by the same rows.
+- Whether the caller must be signed in does not change the tier.
+- A source that cannot be traced lowers confidence, not severity.
 
 ### Confidence Scoring
 - **High** — complete trace from a user-controlled source into the request URL with no allow-list or parsing validation on the path; highest when the workload's metadata endpoint is reachable and holds a stealable token

@@ -6,6 +6,8 @@ This reference describes how to generate compliance evidence documents from Snit
 
 After a Snitch audit completes, its findings can be mapped to specific compliance framework controls. This process takes the raw scan output and populates the appropriate compliance template to produce a ready-to-review evidence document.
 
+In mode `compliance`, produce one evidence document for each framework the user names. When none is named, produce none and list the available templates in the post-scan options. In every other mode, produce no evidence document unless the user asks for one, even when compliance categories were scanned; offer it in the post-scan options. The audit report itself is produced in every case.
+
 ## Process
 
 ### 1. Identify the Target Framework
@@ -40,6 +42,7 @@ For each section in the template:
 3. Separate findings into two groups:
    - **Findings** -- Issues discovered (with severity, file path, line number, and description)
    - **Passed Checks** -- Controls with affirmative trace/test evidence in the scanned scope; absence of findings alone does not establish a Pass
+4. A Finding whose category is not mapped by any section of the chosen template is listed under a final section "Findings outside the template's mapped controls", with the control its category file names. It is never omitted: every Finding the audit report counts appears in the document.
 
 ### 4. Fill in Evidence Placeholders
 
@@ -47,14 +50,14 @@ Replace each `[Evidence]` placeholder with the actual data:
 
 **For findings (issues detected):**
 ```
-- Finding: [Severity] - [Description] at [file path]:[line number]
+- Finding: [Severity] - [Description] at [file path]:[line number] — identity `[canonical identity]`, confidence [level]
   Remediation status: [Open/In Progress/Resolved]
   Target remediation date: [date]
 ```
 
-**For passed checks (no issues):**
+**For passed checks:**
 ```
-- No issues detected. [N] files scanned across [M] patterns.
+- Pass: [what was traced or tested, at file:line].
   Scan date: [date]
 ```
 
@@ -161,7 +164,9 @@ Include the following metadata at the top of each generated evidence document:
 **Branch:** <git branch>
 **Commit:** <git commit hash>
 **Categories Scanned:** <count>
-**Total Findings:** <count by severity>
+**Total Findings:** <count by severity, including Informational; the same totals as the audit report>
+**Suppressed:** <count by severity> · **Needs human verification:** <count>
+**Coverage:** <completeness; categories run of selected; surfaces scanned of in scope>
 ```
 
 ## Maintenance
@@ -171,3 +176,19 @@ Regenerate compliance evidence:
 - Before scheduled compliance reviews or audits
 - When findings are remediated (to update status)
 - When new categories are added to the Snitch scan
+
+## Consistency with the audit report
+
+A compliance document is a view of the audit report, not a second audit.
+
+- Every Finding it cites carries the canonical identity, severity and confidence the audit report
+  gives it (`references/finding-identity.md`, `references/report-template.md`). Do not re-rate a
+  Finding here.
+- Informational Findings, including evidenced unreachable defects, are listed as observations.
+  They are not deficiencies and not Passes.
+- A control whose categories were not selected, were omitted by the Quick cap or were left
+  Incomplete is "not assessed in this scan". It is never shown as tested.
+- Suppressed Findings stay visible against their control, with the suppression status, reason and
+  approver.
+- Run `references/redaction-gate.md` on the finished document. If it cannot be saved, print it
+  inline and say so.

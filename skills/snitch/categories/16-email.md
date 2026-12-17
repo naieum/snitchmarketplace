@@ -20,12 +20,14 @@
 
 #### High
 - User-controlled `to` address without validation (spam relay)
-- User-controlled email content without sanitization (email injection via headers)
+- User-controlled value in a header position (`subject`, reply-to, `cc` / `bcc`, custom headers)
+  without validation or CR/LF stripping (email header injection). User text placed only in the
+  message body is not this Finding
 - Missing rate limiting on email endpoints
 
 #### Medium
-- User-controlled `from` address (spoofing)
-- No domain verification for sender addresses
+- A caller-chosen `from` address that passed validation: a well-formed address, or one the caller picks from several allowed senders (spoofing). An unvalidated request value in `from` is the header-position Finding in the High tier above, not this one
+- No domain verification for sender addresses. This is a provider-console setting: report it only on repository evidence (DNS or infrastructure files that declare the sending domain with no SPF or DKIM record); otherwise record a Skip that names the setting
 - Logging full email content including sensitive data
 
 ### NOT Vulnerable

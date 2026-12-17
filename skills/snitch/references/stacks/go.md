@@ -19,8 +19,11 @@ authZ, CSRF, CORS, headers, and rate limiting are all hand-rolled, and the class
 
 ## Framework auto-protections (do NOT flag these)
 
-- **`database/sql` / `sqlx` placeholders (`?`, `$1`) parameterize** — only `Sprintf`-built queries
-  are SQLi (01).
+- **`database/sql` / `sqlx` placeholders (`?`, `$1`) parameterize** the values passed as
+  arguments after the query text. The finding is request input inside the query text itself,
+  whether it was built with `fmt.Sprintf`, `+` or a `strings.Builder` (01). A `Sprintf` whose
+  result is passed as a placeholder argument (a `LIKE` pattern, for example) is a bound value, not
+  query text: read which argument the built string becomes.
 - **`html/template` auto-escapes** context-aware — safe for HTML. **`text/template` does NOT
   escape** — using it for HTML output is the real XSS sink (02). Check which package is imported.
 - `net/http` provides **no** authZ / CSRF / CORS / headers / rate limiting — their absence is a
@@ -40,12 +43,8 @@ authZ, CSRF, CORS, headers, and rate limiting are all hand-rolled, and the class
 
 ## Forbidden claims
 
-- Flagging a placeholder query as SQLi (only `Sprintf`-built — 01).
+- Flagging a value passed as a placeholder argument as SQLi, or flagging a `Sprintf` call without
+  reading whether its result is the query text or an argument (01).
 - Flagging `html/template` output as XSS — it auto-escapes; the sink is `text/template` for HTML (02).
 - Calling headers/CSRF/CORS "missing" generically — `net/http` has none by default, so quote the
   specific mutating handler that lacks the control (Rule 1).
-
----
-
-*Per-stack reference informed by codex-security's curated best-practices model; reimplemented
-evidence-first/defensive, cross-referenced to snitch's category numbers. Internal reference.*

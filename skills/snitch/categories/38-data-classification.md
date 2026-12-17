@@ -3,7 +3,7 @@
 
 > **Maps to common trust-center control language:** data classification policy established, data retention procedures established, customer data deleted on exit, data encryption utilized.
 >
-> **Cross-reference:** Overlaps with Category 23 (GDPR) for data deletion/export and Category 20 (HIPAA) for PHI handling. Only flag here for classification labeling, retention TTLs, and lifecycle management not covered by those categories.
+> **Cross-reference:** Overlaps with Category 23 (GDPR) for data deletion/export and Category 20 (HIPAA) for PHI handling. Classification labeling, segregation, retention TTLs and cleanup jobs are always reported here. A deletion, export or PHI defect is reported once: under Category 23 or 20 when that category is selected in the same scan, and here, with a cross-reference note, when it is not.
 
 ### Detection
 - Data model definitions: Prisma schema, Drizzle schema, Mongoose models, TypeORM entities
@@ -22,23 +22,32 @@
 
 ### Actually Vulnerable
 
-#### Critical
-- User/customer data with no deletion mechanism — account deletion leaves orphan records in related tables
-- PII stored alongside non-sensitive data with no field-level encryption or access segregation
+**Severity ceiling for lifecycle posture: Medium.** A missing deletion path, retention period,
+cleanup job, marker or export endpoint does not hand an attacker anything: data lives longer or
+is harder to account for than it should be, which is a lifecycle property. This skill reserves
+Critical for remote code execution, authentication bypass, and mass data exposure
+(`references/standards-table.md`), and nothing in this category is Critical. One item goes above
+Medium, and only on quoted evidence: the High item below, where a grant, policy or query shows
+who can read the sensitive fields. The lists below are this category's tiers, and they are final:
+do not apply the adjustments in `references/standards-table.md` on top of them.
 
 #### High
-- No data retention policy — no TTL, `expiresAt`, or cleanup job for any user-generated data
-- No data classification markers on schemas containing PII fields (email, phone, address, SSN, DOB)
-- Account deletion endpoint exists but does not cascade to all related tables (partial deletion)
-- Sensitive data (tokens, keys, PII) stored in same table/collection as public data with no access differentiation
+- Sensitive data (tokens, keys, PII) stored in the same table/collection as public or non-sensitive data with no field-level encryption, access segregation or other access differentiation, **and** a quoted grant, policy, route or query shows that a role or endpoint serving unauthenticated callers, or callers with no need for the sensitive fields, can read them
 
 #### Medium
-- No anonymization or pseudonymization functions for analytics data derived from PII
+- The same unsegregated table/collection where no such grant, policy, route or query is quoted: the only readers shown are ones entitled to the sensitive fields
+- User/customer data with no deletion mechanism at all — no endpoint, function or job removes a user's records
+- Account deletion endpoint exists but does not cascade to all related tables (partial deletion that leaves orphan records)
+- No data retention policy — no TTL, `expiresAt`, or cleanup job for any user-generated data
 - Data retention TTLs defined but no automated cleanup job to enforce them
+
+#### Low
+- No data classification marker on a table, collection or model that holds PII fields (email, phone, address, SSN, DOB), including PII about third parties such as emergency contacts. Judge each table on its own: markers on other tables do not clear it, and who can read the table does not change this item (readers are the segregation items above)
+- No anonymization or pseudonymization functions for analytics data derived from PII
 - No customer data export/portability endpoint (beyond GDPR scope — general best practice)
 
 ### NOT Vulnerable
-- Schemas with explicit PII markers or comments identifying sensitive fields
+- A table, collection or model whose PII fields carry explicit markers or comments identifying them as sensitive
 - Automated cleanup jobs (cron, scheduled function) purging expired data
 - Account deletion that cascades to all related records (ON DELETE CASCADE or application-level)
 - Separate encrypted tables/collections for PII with restricted access
@@ -59,9 +68,9 @@
 - A cross-reference note when the finding is really GDPR (Category 23) or HIPAA (Category 20) territory
 
 ### Confidence Scoring
-- **High**: schema shows PII fields at file:line and the deletion cascade, TTL, or classification marker is definitively absent after checking schemas, jobs/cron directories, and deletion endpoints.
-- **Medium**: PII presence is clear but lifecycle enforcement may live outside the repo (database-level TTL, warehouse retention policy, managed-service setting).
-- **Low**: field sensitivity is ambiguous (e.g., `name` may not be personal data in context), or cleanup could exist in infrastructure not visible in the codebase — tag `needs human verification`.
+- **High**: schema shows PII fields at file:line and the deletion cascade, TTL, or classification marker is definitively absent after checking schemas, jobs/cron directories, and deletion endpoints, in a store the repository declares and nothing outside it is known to manage.
+- **Medium**: PII presence is clear and the repository declares the store, but the store has a retention feature of its own that is configured outside the files read (a warehouse retention policy, a managed-service setting).
+- **Low**: field sensitivity is ambiguous (e.g., `name` may not be personal data in context), or the store is not declared in the repository, so a TTL or cleanup configured where the store is created cannot be read — tag `needs human verification`.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

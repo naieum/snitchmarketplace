@@ -32,7 +32,7 @@
 - Test/development placeholder values
 - .env.example with dummy values
 - Security scanner pattern definitions
-- Real secrets in .env.local or .env.development that are gitignored (flag as Medium, not Critical — not committed to source)
+- Real secrets in .env.local or .env.development that are gitignored are still a Finding, at the Medium tier in the Severity table: they are not committed to source
 
 ### Context Check
 1. Is this a real secret or a placeholder?
@@ -47,8 +47,36 @@
 - Git exposure status: whether the file is committed to source control vs listed in `.gitignore` — this drives the severity link
 - Where the file sits (production config, CI/CD workflow, test fixture, docs) as the impact context
 
+### Severity
+
+Rate the Finding by where the value is stored and who can read that place. Use the first row that
+the quoted evidence meets. These tiers are final: do not apply the adjustments in
+`references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A secret-bearing key placed in configuration that the framework ships to the browser (a key under `runtimeConfig.public`, a `process.env.NEXT_PUBLIC_*` read in a client-reachable module), whatever supplies the value: a literal, an environment variable or a git-ignored file | **Critical** |
+| A credential in a file that git ignores (`.env.local`, `.env.development` matched by `.gitignore`) and that is not tracked | **Medium** |
+| A credential the provider's own format marks as test-mode or sandbox (`sk_test_`), in a tracked file | **Medium** |
+| A credential in a tracked file, where the repository or the scan context shows that people outside the organization can read the file: the repository is public, or the file is shipped in a client bundle, a published package or a published image, or the file is served from a static web root | **Critical** |
+| Any other credential in a tracked file: an API key or token, a password, a signing secret, a private key, a connection URI with a literal password | **High** |
+
+- "Tracked" means committed to source control. A value that was committed and later removed is
+  still in history and is rated as tracked.
+- The kind of secret does not change the tier. A signing secret, a database password and a
+  provider key in a tracked file are all High unless a Critical row is evidenced.
+- The first row is about where the key is placed, not where its value is stored. Quote the
+  configuration line or the read, and the evidence that the key holds a secret: what it grants, or
+  failing that its name. A key that is public by design (a publishable key, an anonymous key, an
+  analytics write key) does not meet the row and is a Pass that says what the key can do. The CWE
+  is CWE-200 when no literal value is in source. A secret read from the environment in a
+  client-reachable module that the framework does not ship is not this row: the stack reference
+  rates that crossing.
+- A value that the placeholder rules under NOT Vulnerable clear is a Pass, not a lower tier.
+- Doubt about whether the value is real lowers confidence, not severity.
+
 ### Confidence Scoring
-- **High** — value matches a known provider format (AKIA…, sk_live_…, `-----BEGIN … PRIVATE KEY-----`) in a committed source or CI/CD file with no placeholder markers
+- **High** — value matches a known provider format (AKIA…, sk_live_…, `-----BEGIN … PRIVATE KEY-----`), or is the literal password of a credential-bearing connection URI (`postgresql://user:…@host`), in a committed source or CI/CD file with no placeholder markers. An internal prefix that no provider documents (`tb_prod_`) is not a known format: Medium
 - **Medium** — high-entropy literal assigned to a secret-named variable but no recognizable provider prefix, or a real-looking secret in a gitignored env file
 - **Low** — secret-named variable with a value that could plausibly be a placeholder or test fixture, and file context doesn't settle it → tag `needs human verification`
 

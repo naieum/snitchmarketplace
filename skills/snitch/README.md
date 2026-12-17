@@ -1,4 +1,4 @@
-# snitch-security v9.10.0
+# snitch-security v10.0.0
 
 Is your AI-written code secure? Scans it for real vulnerabilities and proves each one with file and line evidence. |
 

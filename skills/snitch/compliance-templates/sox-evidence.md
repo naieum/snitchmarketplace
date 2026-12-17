@@ -105,7 +105,7 @@ All changes to systems involved in financial reporting must be authorized, teste
 
 ## Segregation of Duties
 
-**Mapped Snitch Categories:** 28 (Authorization & Access Control (IDOR))
+**Mapped Snitch Categories:** 28 (Authorization & Access Control (IDOR)), 53 (CCPA & SOX Compliance)
 
 ### Control Description
 
@@ -114,6 +114,10 @@ No single individual should have control over all phases of a financial transact
 ### Snitch Evidence
 
 **Category 28 -- Authorization & Access Control (IDOR)**
+- Findings: [Evidence]
+- Passed Checks: [Evidence]
+
+**Category 53 -- CCPA & SOX Compliance** (segregation of financial duties)
 - Findings: [Evidence]
 - Passed Checks: [Evidence]
 - Role separation enforcement: [Evidence]
@@ -129,3 +133,11 @@ No single individual should have control over all phases of a financial transact
 ### Notes
 
 [Add auditor notes, remediation timelines, or compensating controls here.]
+
+---
+
+## Findings outside the template's mapped controls
+
+List here every Finding in the audit report whose category no section above maps, with the control its category file names. No Finding the audit report counts is left out of this document. Write "none" when every Finding is cited above.
+
+- Findings: [Evidence]

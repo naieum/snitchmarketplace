@@ -39,6 +39,7 @@
 *Go:*
 - Missing role-based authorization on financial endpoints
 
+*Ruby (Rails):*
 - Missing `acts_as_paranoid` or soft-delete on financial records (SOX requires retention)
 
 ### Actually Vulnerable
@@ -53,7 +54,7 @@
 - Non-financial applications (SOX requirements do not apply)
 - "Do Not Sell" link present and functional, with opt-out persisted and respected across data flows
 - Segregation of duties enforced: different roles required for creation, approval, and processing of financial transactions
-- Applications using consent management platforms (OneTrust, TrustArc) for CCPA compliance
+- Applications using a consent management platform (OneTrust, TrustArc), where the repository shows the third-party data flows gated on the platform's opt-out state. A platform script that is only loaded is not that evidence; see Confidence Scoring
 
 ### Context Check
 1. Does the application collect personal information from California residents (CCPA applicability)?
@@ -65,7 +66,7 @@
 7. Is user data shared with third parties, and is there an opt-out mechanism?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
+These are separate checks. Before reporting a Finding, verify each item that applies to it:
 1. [ ] Confirmed the application collects personal information from California residents (CCPA applicability)
 2. [ ] Checked for "Do Not Sell" link/page/API endpoint in the application
 3. [ ] Verified data deletion capability exists for user requests
@@ -74,11 +75,39 @@ Before reporting, verify ALL of these:
 6. [ ] Verified segregation of duties (different roles for creation, approval, processing of financial transactions)
 7. [ ] Checked if a consent management platform handles CCPA compliance externally
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. A tier rates the technical gap. It
+does not classify a SOX deficiency and it is not a statement about CCPA compliance.
+
+| Evidence | Severity |
+|---|---|
+| One user can both create and approve the same financial transaction, and the quoted flow then pays or posts it with no further human step | **High** |
+| One user can both create and approve the same financial transaction, and a further human step before payment or posting is quoted, or what happens after approval is not in scope | **Medium** |
+| An administrator can change a financial record directly, with no approval step on the route | **Medium** |
+| Personal data is sent to a third party against a recorded opt-out, or is sent where no opt-out mechanism exists | **Medium** |
+| Personal data is collected from users the application knows are under 16, with no age gate and no consent step | **Medium** |
+| A data-request route returns or deletes a consumer's personal data with no check that the requester is that consumer | **Medium** |
+| No opt-out link, page or endpoint, where no third-party data flow is in scope | **Low** |
+| No privacy policy route or page; no disclosure of the categories collected; no handling for access requests; no data inventory | **Low** |
+| Financial records that can be hard-deleted; undocumented or untested recovery for financial data | **Low** |
+
+- **Segregation of duties.** The first row needs both halves quoted: the missing separation (one
+  role covers both actions and the approval does not compare creator with approver) and the step
+  that moves money or posts the entry without another person. Do not lower the tier because the
+  user must hold a finance role. An insider is the threat this control exists for.
+- **Two flows, two Findings.** An opt-out ignored in two functions is two Findings at Medium, as
+  `references/finding-identity.md` counts them.
+- **Low confidence.** A control that may live in a consent platform or in a separate approval
+  system takes the tier of the row it would meet if the control were absent, at Low confidence
+  with `needs human verification`.
+
 ### Confidence Scoring
 - **HIGH**: Established CCPA scope with no required opt-out mechanism; or a financial operation with no segregation of duties.
-- **MEDIUM**: Privacy mechanisms exist partially (privacy policy page present but no opt-out endpoint). Audit-log mutation routes to Category 60.
-- **LOW**: Application may not serve California residents or may not handle financial data subject to SOX. Or compliance may be handled by external tools (consent management platform, separate audit system).
-- **SKIP**: Application does not collect personal information from California residents (CCPA not applicable). Application does not handle financial data (SOX not applicable). Or consent management platform (OneTrust, TrustArc) handles CCPA compliance externally.
+- **MEDIUM**: Privacy mechanisms exist partially (privacy policy page present but no opt-out endpoint). Audit-log mutation routes to Category 60. An opt-out that is stored and never applied to a data flow is HIGH when the stored preference and the flow are both quoted and nothing on the flow reads the preference; it is MEDIUM when the gating could live in code that was not read.
+- **LOW**: Application may not serve California residents or may not handle financial data subject to SOX. Or the control may be carried by an external tool whose configuration is outside the repository: a consent management platform is loaded but the repository does not show whether the third-party data flows are gated on it, or approvals run in a separate system. Tag `needs human verification` and name the setting to confirm.
+- **Not a Finding**: record a Pass with evidence for each check that ran clean, and a Skip with its reason only where the category has no surface in the project. Where the application does not collect personal information from California residents, or does not handle financial data, the CCPA or SOX checks have no surface: that is a Skip with the evidence as its reason (`references/coverage-accounting.md`), not a Pass.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

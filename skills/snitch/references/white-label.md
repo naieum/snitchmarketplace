@@ -1,6 +1,6 @@
 # White-Label Configuration
 
-When `snitch-security.config.md` contains a `tool_name` field, override branding in all output.
+When `snitch-security.config.md` sets `tool_name`, `report_title` or `footer_text`, apply each one that is set. The three keys work independently (`references/trust-boundaries.md`), and the skill version always stays in the footer.
 
 ## Config Fields
 

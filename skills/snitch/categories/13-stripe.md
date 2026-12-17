@@ -22,11 +22,12 @@
 #### Critical
 - `STRIPE_SECRET_KEY` or `sk_live_*` in client-side code
 - `STRIPE_SECRET_KEY` in `NEXT_PUBLIC_*` variables
-- Webhook endpoint missing `stripe.webhooks.constructEvent` verification
+- Webhook endpoint that acts on an event without signature verification: no
+  `stripe.webhooks.constructEvent` call with the endpoint's signing secret (`STRIPE_WEBHOOK_SECRET`)
+  in the handler or in a helper the handler calls before it acts
 
 #### High
 - Test keys (`sk_test_*`) in production code without environment guards
-- Missing `STRIPE_WEBHOOK_SECRET` verification in webhook handlers
 
 #### Medium
 - Publishable key (`pk_*`) hardcoded instead of environment variable
@@ -50,7 +51,7 @@
 - State the impact link: what the exposed key or unverified webhook allows (charges, refunds, forged payment events)
 
 ### Confidence Scoring
-- **High**: `sk_live_*` or `STRIPE_SECRET_KEY` in demonstrably client-side code or a `NEXT_PUBLIC_*` variable; a webhook route that parses and acts on the event with no `constructEvent` call anywhere in the handler.
+- **High**: `sk_live_*` or `STRIPE_SECRET_KEY` in demonstrably client-side code or a `NEXT_PUBLIC_*` variable; a webhook route that parses and acts on the event with no `constructEvent` call in the handler or in any helper it calls.
 - **Medium**: Secret key referenced in a file whose client/server boundary is unclear (shared lib imported by both), or webhook verification may happen in middleware that wasn't confirmed; test keys present but deployment environment unknown.
 - **Low**: Stripe usage detected but key sourcing and bundle boundaries can't be established from the code — tag `needs human verification`.
 

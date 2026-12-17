@@ -1,12 +1,14 @@
 # Custom Rules
 
-Add organization-specific security rules here. Files in this directory are loaded alongside built-in categories during scans.
+Add organization-specific security rules here. A valid rule file in this directory is loaded after the built-in categories during a scan. This README and files whose names start with `example-` or `_`, or end in `.example.md` or `.template.md`, are never loaded, so a fresh install runs no custom rule.
 
 ## Quick Start
 
 1. Copy `example-internal-api.md` to a new file (e.g., `my-rule.md`)
 2. Edit the sections to match your organization's patterns
-3. Run a scan -- custom rules are automatically detected
+3. Run a scan. The report lists the custom rules it loaded and any it skipped as invalid.
+
+To switch custom rules off, set `custom_rules: off` in `snitch-security.config.md`. To load only some, set `custom_rules: [my-rule.md]`.
 
 ## Format
 

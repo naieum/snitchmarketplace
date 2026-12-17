@@ -16,7 +16,7 @@
 - JWT/token verification code: `kid` header handling, JWKS endpoint configuration, `algorithms` pinning
 - Configured token lifetimes: `expiresIn`, `maxAge`, `ttl`, STS `DurationSeconds`
 - Dual-key or key-version arrangements in config (`*_KEY_CURRENT` / `*_KEY_PREVIOUS`, `keyVersion`, KMS key aliases)
-- IaC rotation settings: `rotation_rules` on `aws_secretsmanager_secret`, `enable_key_rotation` on `aws_kms_key`, GCP `rotation_period`
+- IaC rotation settings: an `aws_secretsmanager_secret_rotation` resource (it carries the `rotation_rules` block) pointing at an `aws_secretsmanager_secret`, or, in configurations pinned to AWS provider 4.x or earlier, the deprecated `rotation_lambda_arn` and `rotation_rules` arguments on the secret resource itself, `enable_key_rotation` on `aws_kms_key`, GCP `rotation_period`
 - CI/CD rotation automation: a scheduled workflow that re-issues or re-deploys a credential
 
 ### What to Search For
@@ -28,12 +28,12 @@
 - Encryption-at-rest key used with no key-version column or re-encryption path — rotating it makes existing rows unreadable, which is why nobody rotates it
 
 **Configured lifetimes — read them, don't assume them:**
-- Access or session token issued with no `expiresIn` / `maxAge` at all
+- Token expiry is Category 39: an access or session token issued with no `expiresIn` / `maxAge` is noted here and reported there. This category keeps keys, secrets and their rotation
 - STS `DurationSeconds` set well beyond the workload's actual need (the 1-hour default is fine; a custom multi-hour duration needs a reason)
 - API tokens created in code or IaC with expiration explicitly disabled
 
 **IaC and pipeline rotation settings:**
-- `aws_secretsmanager_secret` with no `rotation_rules` block for a production secret
+- `aws_secretsmanager_secret` for a production secret with no `aws_secretsmanager_secret_rotation` resource whose `secret_id` refers to it. Which resource carries rotation depends on the provider version, so read the `required_providers` constraint or the lock file first. From AWS provider 5.0 the secret resource has no rotation argument (documentation for 5.80.0 and for the current release, read 2026-12-16), and rotation is declared only by the separate resource. Provider 4.x (4.67.0 read) still accepts the deprecated `rotation_lambda_arn` and `rotation_rules` on the secret resource; a secret that sets them is rotated and is a Pass. Search the whole configuration for either form before reporting
 - `aws_kms_key` with `enable_key_rotation` absent or `false`; GCP KMS key with no `rotation_period`
 - Long-lived IAM *user* access keys declared in IaC where an IAM role would carry the workload — a role's credentials rotate on their own, a user's never do
 
@@ -41,9 +41,9 @@
 - Single signing key with no `kid` header and no JWKS endpoint -- rotating the key invalidates every outstanding token, so the key is effectively permanent
 - Verifier hardcoded to one key with no key-set lookup and no previous-key acceptance window
 - `aws_kms_key` for production data with `enable_key_rotation` absent or `false`
-- `aws_secretsmanager_secret` holding a production credential with no `rotation_rules`
+- `aws_secretsmanager_secret` holding a production credential with no `aws_secretsmanager_secret_rotation` resource for it anywhere in the configuration, and no rotation arguments of its own where the provider version still has them
 - IaC declaring an IAM *user* with long-lived access keys for a workload that could assume a role
-- Token issuance with no expiry configured at all (`jwt.sign(payload, key)` with no `expiresIn` and no `exp` claim set by hand)
+- (Token issuance with no expiry is Category 39's Finding, not this category's.)
 - Encryption at-rest key with no key-version column or re-encryption path -- rotating the key makes existing data unreadable
 
 ### NOT Vulnerable
@@ -67,12 +67,12 @@
 1. Do issued tokens carry a `kid`, and does the verifier resolve keys through a set (JWKS, key map) rather than one constant?
 2. Do issued tokens carry a configured expiry you can read at file:line?
 3. Is there a key version or dual-key arrangement that lets a rotation land without breaking in-flight requests?
-4. Does the IaC enable rotation where the provider offers it (`rotation_rules`, `enable_key_rotation`, `rotation_period`)?
+4. Does the IaC enable rotation where the provider offers it (`aws_secretsmanager_secret_rotation`, `enable_key_rotation`, `rotation_period`)?
 5. Are IAM roles used instead of long-lived user access keys where the workload allows?
 6. Is this a development/test key, where rotation machinery is not security-critical?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
+These are separate checks. Before reporting a Finding, verify each item that applies to it:
 1. [ ] Confirmed the key or token is used in production (not a development/test key)
 2. [ ] Quoted the issuance call and the state of its expiry option
 3. [ ] Quoted the verification path and whether it resolves a key set or a single constant
@@ -81,15 +81,38 @@ Before reporting, verify ALL of these:
 6. [ ] Checked whether an IAM role could carry the workload instead of a long-lived user key
 7. [ ] Stated explicitly what is NOT visible from source (key age, last rotation date, written policy) and recorded it as a Skip rather than inferring it
 
+### Severity
+
+Every Finding in this category is a missing rotation mechanism. None of them gives an attacker a
+way in on its own: each one lengthens the life of a key that has to leak by some other route first.
+The tiers below are final: do not apply the adjustments in `references/standards-table.md` on top
+of them.
+
+| Evidence | Severity |
+|---|---|
+| An STS `DurationSeconds` set above the one-hour default with no stated reason | **Low** |
+| A production signing key issued with no `kid` and verified against one constant, with no key set and no previous-key window | **Medium** |
+| A production encryption-at-rest key with no key-version column and no re-encryption path | **Medium** |
+| A production `aws_kms_key` with `enable_key_rotation` absent or `false`; a production GCP KMS key with no `rotation_period` | **Medium** |
+| A production secret with no rotation resource and no rotation arguments anywhere in the configuration | **Medium** |
+| An IAM user with long-lived access keys declared for a workload that could assume a role | **Medium** |
+| An API token created in code or IaC with expiration explicitly disabled | **Medium** |
+
+- No row is High or Critical. A key that is also committed to source, or a token that never
+  expires, is rated by Category 3 or Category 39 on its own Finding.
+- A Low- or Medium-confidence item takes the tier of the row it would meet if the setting were
+  confirmed absent. The uncertainty is carried by confidence.
+- A development or test key is not a Finding, so it has no tier.
+
 ### Confidence Scoring
-- **HIGH**: The rotation machinery is verifiably absent in code you read — signing key with no `kid` and no JWKS, KMS key with `enable_key_rotation = false`, or token issuance with no expiry — on a production path.
+- **HIGH**: The rotation machinery is verifiably absent in code you read — signing key with no `kid` and no JWKS, or KMS key with `enable_key_rotation = false` — on a production path.
 - **MEDIUM**: The setting is absent rather than explicitly disabled and the provider's default is unclear, or the key-set lookup crosses a module you could not fully read.
-- **LOW**: Rotation may be configured in an external system outside the repository, or the key is a development/test key — tag `needs human verification`.
-- **SKIP**: Secrets managed by Vault, AWS Secrets Manager, GCP Secret Manager, or Azure Key Vault with automatic rotation. IAM roles used instead of access keys. Short-lived tokens with automatic renewal. Development-only secrets.
+- **LOW**: The setting lives in something the repository refers to but does not contain — a remote Terraform module that declares the key, a private package that builds the verifier — so it can be quoted neither absent nor set — tag `needs human verification` and name what to read. Three cases are not Low: rotation handled by a named external secrets system is a Skip, a secret that is only read from the environment is not a Finding at any confidence, and a development or test key is not a Finding (it is a Pass under Not a Finding).
+- **Not a Finding**: record a Pass with evidence for each check that ran clean, and a Skip with its reason only where the category has no surface in the project. The clean cases: Secrets managed by Vault, AWS Secrets Manager, GCP Secret Manager, or Azure Key Vault with automatic rotation. IAM roles used instead of access keys. Short-lived tokens with automatic renewal. Development-only secrets.
 
 ### Files to Check
 - `**/jwt*`, `**/auth*`, `**/token*` (issuance and verification, `kid` handling, JWKS route)
-- Infrastructure-as-code: `**/terraform/**/*.tf`, `**/pulumi/**`, `**/cdk/**` (`rotation_rules`, `enable_key_rotation`, `rotation_period`, IAM user vs role)
+- Infrastructure-as-code: `**/*.tf`, `**/terraform/**`, `**/pulumi/**`, `**/cdk/**` (`aws_secretsmanager_secret_rotation`, `enable_key_rotation`, `rotation_period`, IAM user vs role)
 - CI/CD configs: `.github/workflows/*.yml`, `.gitlab-ci.yml`, `Jenkinsfile` (scheduled rotation jobs)
 - `**/config.*`, `**/settings.*` (configured lifetimes)
 

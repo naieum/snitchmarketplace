@@ -69,14 +69,35 @@ or disclosure path. These criteria govern the search patterns above.
 - Controls checked: distinguish advisory prompt labels from enforced permissions, argument checks, exact-action approvals, and resource limits; explain why the controls do or do not stop the specific effect
 - The consequential surface: reachable tools, protected context and output audience, downstream execution/publication, or resource consumption. Name the unauthorized effect; raw retrieval alone is insufficient
 
+### Severity
+
+Severity follows the effect the trace demonstrates and the authority the model holds. A tool that
+is merely available does not set the tier: the source, the path and the missing control must be
+quoted. Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| Attacker-writable content reaches a model that can run commands or code (a shell or code-execution tool, model output that is evaluated or executed), or that acts through an administrator-scoped credential, with no effective control outside the model | **Critical** |
+| Attacker-writable content reaches a model that can send data out (email, an HTTP request, a webhook), change or delete records, or publish its output without review, with no effective control outside the model | **High** |
+| Attacker-writable content shares a context with protected data, and the model's output returns to an audience not authorized to see that data | **High** |
+| Model output is used for an authorization decision | **High** |
+| An attacker-influenced agent loop with no iteration, tool-call or budget limit | **Medium** |
+| A tool registered with wider permissions than its stated purpose, or an administrator-scoped credential handed to a tool, with no attacker-writable source traced to the model | **Medium** |
+| The Low-confidence case: the source or the consequential path cannot be fully traced | The tier of the row the path would meet if it were complete, at Low confidence with `needs human verification` |
+
+- **One path, one Finding.** The fetch, the runner and the tool module are hops in one trace. A
+  Finding that meets several rows takes the highest.
+- **Labels do not lower a tier.** Delimiters, a system instruction and a tool-name allowlist leave
+  the row where it is.
+- **State the preconditions.** Say who can write to the source and what the model can then do.
+  Unauthorized communication, a destructive operation and disclosure of protected data are
+  different effects, and the Finding names which one it shows.
+
 ### Confidence Scoring
 - **High**: complete source → prompt → consequential surface trace, with the missing effective control established. Advisory labels do not reduce confidence in that trace
 - **Medium**: source and effect are established but a named external control's effectiveness remains uncertain
 - **Low**: source or consequential path cannot be fully traced — tag `needs human verification`; do not assert an attacker-writable source from an "internal" or "external" label alone
-
-Severity follows the demonstrated impact and authority exposed. Tool availability alone does not
-make a Finding Critical; distinguish unauthorized communication from destructive operations or
-protected-data disclosure and state the preconditions.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

@@ -75,7 +75,7 @@
 - AI API key (`sk-*`, `sk-ant-*`) in client-side code, `NEXT_PUBLIC_*` variables, or frontend bundles
 - LLM output passed directly to `eval()`, `exec()`, `Function()`, shell execution, or raw SQL execution without parameterization
 - LLM output used as a filesystem path (`fs.writeFile(aiPath, …)`) or as the target of `res.redirect()` with no allowlist or path validation
-- No expiration or budget cap on API key — a leaked key has unlimited spend
+- No expiration or budget cap on API key — a leaked key has unlimited spend. This is a provider-console setting: report it only on evidence in the repository (a provisioning script, infrastructure resource or runbook that creates the key or project with no limit). When the repository cannot show the setting either way, record a Skip that names the setting to check, not a Finding
 - User input concatenated directly into system prompt that contains API keys, database URLs, or authorization rules
 
 #### High
@@ -134,6 +134,27 @@
 - Sanitizers/gates checked and found absent (structural role separation, output escaping/parameterization, pre-model input gate, `max_tokens`/rate limits)
 - Source classification: direct user input, external/retrieved content (RAG, scraped, uploaded), or model output treated as tainted
 
+### Severity
+
+The Critical, High and Medium lists under Actually Vulnerable are this category's tiers. They are
+final: do not apply the adjustments in `references/standards-table.md` on top of them. When the
+quoted evidence meets items in more than one list, the Finding takes the highest. The rows below
+settle the cases where the lists overlap. Use the first row that the quoted evidence meets.
+
+| Evidence | Severity |
+|---|---|
+| Request input reaches the `system` role or an instruction string, and that prompt holds a key, a database URL or an authorization rule | **Critical**. One Finding, not one for the injection and one for what the prompt holds |
+| Request input reaches the `system` role or an instruction string, and the prompt holds none of those | **High** |
+| A system prompt holds a secret, an internal URL or authorization logic, and no request input reaches it | **High** |
+| Model output reaches `eval`, `exec`, `Function`, a shell, a raw SQL call, a filesystem path or a redirect target with no validation | **Critical**, whether or not the endpoint needs a session |
+| Model output rendered as HTML or markdown with no sanitizer, or placed in an outbound message with no validation | **High** |
+| An AI key in a `.env` file that `.gitignore` does not cover, with no copy in client code | **Medium** |
+
+- The session a caller needs does not change a tier in this category. It belongs in the impact
+  statement.
+- An item under "Advisory notes" is not a Finding and has no tier.
+- An untraced source or output consumer lowers confidence, not severity.
+
 ### Confidence Scoring
 - **High**: Complete trace — user or retrieved content concatenated into system-role instructions, or model output reaching eval/exec/raw SQL/unsanitized HTML with no intervening control; or an `sk-*` / `sk-ant-*` key in demonstrably client-shipped code.
 - **Medium**: Pattern present but trace partial — prompt built from variables whose upstream source wasn't fully resolved, output sanitization may occur in a rendering layer not audited, or cost/rate controls may exist at the infrastructure level.
@@ -149,10 +170,8 @@
 - `.env*`, `**/config/**`
 
 ### Advisory notes (not Findings without attacker impact)
-- No jailbreak-pattern detection on incoming user text: signals like "you are now", "act as", "forget your instructions", "from now on you are", "no restrictions", "no boundaries", "pretend you are", "your true name is", "ignore previous instructions" reach the model unchecked. The list is illustrative, never exhaustive. Advisory only — a pattern list is defense-in-depth and is bypassed by paraphrase; never report it as the missing control
-- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (a subject-line field accepting unbounded text). Advisory only — do not flag on an absolute character threshold; large pasted inputs are routine
-- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (context-window stuffing). Advisory — never flag on an absolute character threshold; 8 000+ character inputs are routine for pasted logs, documents, and code
-- No jailbreak-pattern detection on user text before the LLM call. Advisory — a pattern list is defense-in-depth, not a primary control, and is bypassed by paraphrase; report the missing pre-model gate instead
+- No jailbreak-pattern detection on incoming user text: signals like "you are now", "act as", "forget your instructions", "from now on you are", "no restrictions", "no boundaries", "pretend you are", "your true name is", "ignore previous instructions" reach the model unchecked. The list is illustrative, never exhaustive. Advisory only — a pattern list is defense-in-depth and is bypassed by paraphrase; never report it as the missing control. Where a public chat endpoint has no pre-model gate at all, report that (High above) instead
+- No input length cap at all, or a cap wildly disproportionate to the endpoint's stated purpose (a subject-line field accepting unbounded text; context-window stuffing). Advisory only — do not flag on an absolute character threshold; large pasted inputs are routine
 - No timeout configured on LLM API calls, and no fallback path when the API returns an error or an unexpected shape
 - System prompt relies on "never reveal these instructions" as a security mechanism (trivially bypassed)
 - No relevance score threshold on RAG retrieval (low-quality matches included in context)

@@ -33,7 +33,7 @@ any other user-controlled value is followed, and say which cache key it is absen
 
 **Personalized response marked publicly cacheable (the dominant shape):**
 - `res.setHeader("Cache-Control", "public, max-age=...")` or `s-maxage` in a handler whose body includes session, user, tenant, or account data.
-- Next.js App Router: `export const revalidate = N` (or a missing `dynamic = "force-dynamic"`) on a route handler or page that resolves per-user data through a client the framework cannot see — a Supabase/Prisma call keyed on a user id read from a custom header, a manually parsed cookie, or a token passed as a function argument rather than through `cookies()`.
+- Next.js App Router: a per-user response that the code itself opts into caching. The shapes are `export const dynamic = "force-static"` (or `"error"`) on a route handler or page that returns one user's data; `unstable_cache` or `"use cache"` around a per-user read whose user id is a captured variable and not part of the cache key; and an explicit shared-cache header (`s-maxage`, `CDN-Cache-Control`) set on a per-user response. Establish the installed Next.js version first, because the defaults differ: from 15, `GET` route handlers are not cached unless the code opts in; in 14 and earlier they were cached unless the handler read the `Request` object or called a dynamic API. A `revalidate` export alone, on a handler that reads the request, does not establish that the response is cached. When the version or the deployment cache cannot be established, report at Low confidence with `needs human verification`.
 - A global `Cache-Control` set in middleware or an `app.use` for every route, including the authenticated ones.
 - `vercel.json` / `netlify.toml` / CloudFront behaviors applying a long `s-maxage` to a path prefix that contains authenticated routes (`/api/*`, `/dashboard/*`).
 - Workers code calling `caches.default.put(request, response)` or `fetch(request, { cf: { cacheEverything: true } })` on a request that carries a session cookie.
@@ -58,7 +58,7 @@ any other user-controlled value is followed, and say which cache key it is absen
 - Varnish VCL that unconditionally `unset req.http.Cookie` before lookup.
 
 ### Actually Vulnerable
-- A Next.js route handler at `app/api/me/route.ts` reads the user from a token passed in a custom header and returns profile data, with `export const revalidate = 300`. The framework does not know the response is per-user, so the first caller's profile is served to everyone for five minutes.
+- A Next.js route handler at `app/api/me/route.ts` reads the user from a token in a custom header and returns profile data with `Cache-Control: public, s-maxage=300`. The platform cache in front of it keys on method and URL, and a request header joins the key only through `Vary`, so the first caller's profile is served to everyone who requests that URL for five minutes.
 - An Express dashboard route sets `Cache-Control: public, s-maxage=600` "for performance"; the handler renders `req.user.email` and the account balance. A shared CDN in front of the app serves one tenant's page to the next tenant.
 - A password-reset email builds its link from `req.headers["x-forwarded-host"]`, and the route that generates the confirmation page is cacheable with a path-only cache key. An attacker seeds the cache with an attacker-controlled host, and the next user's page points the reset link at the attacker's domain.
 - `vercel.json` applies `s-maxage=86400` to `/api/(.*)`, and `/api/orders` returns the caller's orders. The path prefix does not distinguish public API routes from authenticated ones.
@@ -88,9 +88,32 @@ any other user-controlled value is followed, and say which cache key it is absen
 - The handler's caller-specific value quoted at file:line: the session read, `req.user` access, tenant id, or token claim that makes the body per-caller — and the line where it reaches the response body.
 - The cache key as configured, and the specific field it omits (`Cookie`, `Authorization`, a tenant header, the query string), or the explicit statement that the key is the path alone.
 - For poisoning findings: the request field reflected into the body, its path from request to response with each hop at file:line, and the confirmation that the field is absent from the cache key.
-- For deception findings: the route pattern that matches the decorated path, quoted, plus the CDN rule that caches by extension.
+- For deception findings: the route pattern that matches the decorated path, quoted, plus the CDN rule that caches by extension. A deception Finding is one Finding, anchored at the handler the decorated path reaches. The edge rule is its second quoted half, not a second Finding.
 - The `Vary` header's presence or absence, stated explicitly. "No `Vary` found" is evidence; silence is not.
 - What is exposed, concretely: which fields of which user's data a second caller receives. "Could leak data" with no named field is not a finding.
+
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A response stored by an evidenced shared cache under a key that omits the caller, where the stored body carries a credential: a session token, an API key, a password-reset or invite link | **Critical** |
+| A per-caller response stored by an evidenced shared cache under a key that omits the caller, where the edge still requires authentication before it serves the stored copy (signed URLs, an access proxy in front) | **Medium** |
+| A per-caller response stored by an evidenced shared cache under a key that omits the caller. Every shape in this file that ends there: a `public` or `s-maxage` directive on a personalized response, a path-prefix rule that covers authenticated routes, cache deception by extension or path confusion, a narrowed cache key, a Worker or in-process cache keyed on the path | **High** |
+| A request field the cache key omits is reflected into a stored response as a script or stylesheet source, a reset or invite link, or a redirect target | **High** |
+| A request field the cache key omits is reflected into a stored response anywhere else: a canonical tag, body text, an error page | **Medium** |
+| A `public` directive on a per-caller response with no `s-maxage` and no shared cache evidenced: browser storage only | **Low** |
+| A response that varies by language or content type with no matching `Vary`, where no per-caller data is in the body | **Low** |
+
+- **Shared cache inferred, not quoted.** When the cache in front of the origin is inferred from
+  deployment conventions, the tier stays where the row puts it and confidence is Medium.
+- **Low confidence.** An item whose data dependence or cache configuration could not be read
+  takes the tier of the row it would meet if confirmed, with `needs human verification`.
+- **Name what is exposed.** The first and third rows need the fields a second caller receives.
+  The kind of personal data does not move the tier. Only a credential does.
+- A deception Finding is one Finding at High, whatever the number of files its two halves sit in.
 
 ### Confidence Scoring
 - **High**: the handler's per-caller value and the cacheable directive are both quoted, the framework's dynamic-opt-out is confirmed absent, and a shared cache is evidenced in the repo (CDN config, proxy config, or an explicit `s-maxage`).
@@ -116,11 +139,7 @@ reflected into a cached response → CWE-349 (Acceptance of Extraneous Untrusted
 Data); a cache key that fails to distinguish authorization context → CWE-639 is wrong here, use
 CWE-524 and state the key omission in the evidence.
 
-Severity guidance: cross-user exposure of authenticated data through a shared cache is High by
-default and Critical where the exposed fields include credentials, tokens, or regulated data
-(PHI, cardholder data, government identifiers). A poisoning finding that only affects a public,
-non-authenticated page is Medium unless the reflected value reaches a link users are expected to
-trust (a reset link, a login redirect, a script `src`), which restores High.
+Severity is set by the `### Severity` table above, which is final.
 
 The fix shape is almost always one line and almost never a code rewrite: mark the response
 `private, no-store`, opt the route out of static rendering through the framework's own dynamic

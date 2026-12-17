@@ -52,6 +52,27 @@
 - **Medium** — source and sink established but an inspected control's effectiveness remains uncertain
 - **Low** — source or browser execution context unresolved; tag `needs human verification`
 
+### Severity
+Decide the tier from who can write the value and whose browser runs it. Both are read from the
+trace. These tiers replace the general raise and lower adjustments in
+`references/standards-table.md` for this category: whether the writer or the victim is signed in
+does not move the tier on its own.
+
+- **High** — stored: the value is saved or relayed (a database row, a shared store, an API
+  response, model output) and later rendered in the session of a user who did not write it, and
+  the writer needs no more than an ordinary account, or no account.
+- **Medium** — reflected or DOM: the value comes from the victim's own request or URL (query
+  string, fragment, form field), so the victim must open a link or page the attacker made. Also
+  Medium: stored, where the only write path sits behind a quoted check for a privileged role
+  (editor, moderator, admin) that does not include the right to run script in other users'
+  sessions. The role check is a precondition and is quoted in the Finding. It is not a reason for
+  Pass.
+- **Low** — the value can only run in the session of the user who supplied it and cannot be
+  delivered by a URL or by stored content (self-XSS).
+
+An incomplete source trace lowers confidence, not severity: state the tier for the source the
+evidence points to.
+
 ### Files to Check
 - `**/app/**`, `**/pages/**`, `**/src/**`, `**/components/**`, `**/views/**`, `**/templates/**`
 - `**/*.{js,jsx,ts,tsx,vue,svelte,astro,html,ejs,pug,hbs,erb,jinja,jinja2,py,rb,php,java,kt,cs,go}`

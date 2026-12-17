@@ -8,7 +8,7 @@ Fill in the [Evidence] placeholders with findings and passed checks from your Sn
 
 ## CC6.1 -- Logical Access Controls
 
-**Mapped Snitch Categories:** 4 (Authentication Issues), 28 (Authorization & Access Control (IDOR)), 39 (Token & Session Lifetime Analysis), 63 (JWT Algorithm & Key Attacks)
+**Mapped Snitch Categories:** 4 (Authentication Issues), 21 (SOC 2), 28 (Authorization & Access Control (IDOR)), 39 (Token & Session Lifetime Analysis), 63 (JWT Algorithm & Key Attacks)
 
 ### Control Description
 
@@ -17,6 +17,10 @@ The entity implements logical access security software, infrastructure, and arch
 ### Snitch Evidence
 
 **Category 4 -- Authentication Issues**
+- Findings: [Evidence]
+- Passed Checks: [Evidence]
+
+**Category 21 -- SOC 2** (access-control Findings and Passes, such as multi-factor authentication)
 - Findings: [Evidence]
 - Passed Checks: [Evidence]
 
@@ -116,6 +120,36 @@ To meet its objectives, the entity uses detection and monitoring procedures to i
 
 ---
 
+## CC7.2 -- Monitoring and Audit Trail
+
+**Mapped Snitch Categories:** 21 (SOC 2), 60 (Audit Log Integrity)
+
+### Control Description
+
+The entity monitors system components and the operation of those components for anomalies that are indicative of malicious acts, natural disasters, and errors affecting the entity's ability to meet its objectives; anomalies are analyzed to determine whether they represent security events.
+
+### Snitch Evidence
+
+**Category 21 -- SOC 2** (audit-trail Findings and Passes)
+- Findings: [Evidence]
+- Passed Checks: [Evidence]
+
+**Category 60 -- Audit Log Integrity**
+- Findings: [Evidence]
+- Passed Checks: [Evidence]
+
+### Status
+
+- [ ] Compliant
+- [ ] Non-Compliant
+- [ ] Partially Compliant
+
+### Notes
+
+[Add auditor notes, remediation timelines, or compensating controls here.]
+
+---
+
 ## CC8.1 -- Change Management
 
 **Mapped Snitch Categories:** 31 (CI/CD Pipeline Security)
@@ -139,3 +173,11 @@ The entity authorizes, designs, develops or acquires, configures, documents, tes
 ### Notes
 
 [Add auditor notes, remediation timelines, or compensating controls here.]
+
+---
+
+## Findings outside the template's mapped controls
+
+List here every Finding in the audit report whose category no section above maps, with the control its category file names. No Finding the audit report counts is left out of this document. Write "none" when every Finding is cited above.
+
+- Findings: [Evidence]

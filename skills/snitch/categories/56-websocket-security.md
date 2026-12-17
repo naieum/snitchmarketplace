@@ -37,7 +37,7 @@
 **No Rate Limiting on WebSocket Messages:**
 - WebSocket message handlers with no throttle, debounce, or rate limiting logic
 - Socket.io events processed without per-client rate limits
-- No `maxPayload` or message size limits configured on WebSocket server
+- No `maxPayload` or message size limits configured on WebSocket server. Establish the installed library's default before calling a missing option "no limit": `ws` 8.18.0 documents a default `maxPayload` of 100 MiB, so an unset option there is a 100 MiB limit, and the Finding is what one message of that size costs the handler
 - Missing connection-level or message-level rate limiting middleware
 
 **No Connection Timeout:**
@@ -73,6 +73,11 @@
 - Socket.io with `cors: { origin: ["https://example.com"] }` and `io.use(authMiddleware)`
 - `gorilla/websocket` with `CheckOrigin` validating against allowed origins list
 - WebSocket handler that validates JWT/session before upgrade and validates each message with a schema
+- No `Origin` check on a handshake that is authenticated only by a credential the browser does not
+  attach by itself: an `Authorization` header from a non-browser client, a token the page puts in
+  the URL, in `Sec-WebSocket-Protocol` or in the first message. Cross-site WebSocket hijacking
+  needs a credential that rides along without the page's help, such as a cookie, HTTP
+  authentication or a client certificate. Confirm that the handler reads none of those
 - Broadcasting only to specific rooms/channels with appropriate access control
 - WebSocket behind TLS-terminating reverse proxy (nginx, Cloudflare) with `wss://` client URLs
 - Django Channels with `TokenAuthMiddleware` and input validation in `receive()`
@@ -89,7 +94,7 @@
 7. Is TLS terminated at the WebSocket server or at a proxy in front of it?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
+These are separate checks. Before reporting a Finding, verify each item that applies to it:
 1. [ ] Confirmed the WebSocket endpoint is exposed to external clients (not internal-only)
 2. [ ] Checked for origin validation on the WebSocket upgrade handler
 3. [ ] Verified authentication is enforced at connection (handshake) level (session, token, or cookie)
@@ -98,11 +103,44 @@ Before reporting, verify ALL of these:
 6. [ ] Confirmed WebSocket connections use `wss://` (TLS) in production configuration
 7. [ ] Checked for rate limiting or message size limits on the WebSocket server
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. An endpoint the repository does not
+show to be internal is rated as externally reachable.
+
+| Evidence | Severity |
+|---|---|
+| An upgrade with no authentication, where a quoted handler then sends data that belongs to a user or an account the client names, or passes message data to a SQL string, a shell command or another code-executing sink | **Critical** |
+| An upgrade with no authentication, where a quoted handler accepts messages that change stored state | **High** |
+| Message data reaches a SQL string, a shell command or another code-executing sink on an authenticated connection | **High** |
+| A handshake authenticated by a cookie, HTTP authentication or a client certificate, with no origin check or a check that admits every origin, where the session cookie is quoted with `SameSite=None` | **High** |
+| The same handshake where the cookie's `SameSite` attribute is `Lax`, `Strict`, unset or not in scope; or an origin check that admits a broad wildcard | **Medium** |
+| A broadcast to every client whose payload carries a credential: a password, a password hash, a session or API token | **High** |
+| A broadcast that sends personal, payment or administrator-only fields to clients with no per-recipient filter | **Medium** |
+| An upgrade with no authentication, where the handlers send only data that is the same for every client, or what they send is not in scope | **Medium** |
+| A `ws://` client URL in production configuration, or a non-TLS listener with no TLS-terminating hop shown | **Medium** |
+| No message rate limit or no payload size limit, on a connection that needs no authentication | **Medium** |
+| The same missing limit on an authenticated connection | **Low** |
+| A message handler that uses message data with no schema or type check, where the data reaches none of the sinks above; raw input forwarded to a group | **Low** |
+| No heartbeat, idle timeout or read deadline | **Low** |
+
+- **One handler, one Finding.** A missing origin check on an upgrade that has no authentication at
+  all is part of the unauthenticated-upgrade Finding, as `references/finding-identity.md` counts
+  it. That Finding takes the highest tier it meets.
+- **Name the field.** The two broadcast rows need the fields quoted. "Broadcasts user data" meets
+  neither row.
+- **Low confidence.** An upgrade that relies on a gateway the repository does not show takes the
+  tier of the row it would meet if that hop were absent, at Low confidence with
+  `needs human verification`.
+- A missing payload option is rated only after the installed library's default is established
+  (see What to Search For).
+
 ### Confidence Scoring
-- **HIGH**: WebSocket server has no origin validation (or `CheckOrigin` returns `true` unconditionally), no authentication on connection upgrade, and no message validation. Or sensitive data (passwords, tokens) included in broadcast payloads.
+- **HIGH**: The deciding code is in the repository and unambiguous — an upgrade with no authentication; a cookie-authenticated upgrade with no origin check (or `CheckOrigin` returning `true` unconditionally); a message handler that uses message data with no validation; or sensitive data (passwords, tokens) included in broadcast payloads.
 - **MEDIUM**: Authentication exists at connection level but incoming messages are not validated against a schema. Or origin validation is partial (allows broad wildcard origins). Or no rate limiting on messages.
-- **LOW**: WebSocket endpoint is internal-only (not exposed to external clients). Or the WebSocket is behind an authenticated API gateway or reverse proxy that handles auth and origin checking.
-- **SKIP**: Socket.io with strict CORS origin allowlist, authentication middleware in `io.use()`, message schema validation, and per-client rate limiting. Or internal-only WebSocket service not exposed to external networks.
+- **LOW**: The code relies on a gateway or reverse proxy for authentication or origin checking, or is meant to be internal-only, and the repository does not show that hop or that every route to the service passes through it → tag `needs human verification` and name the fact to confirm.
+- **Not a Finding**: record a Pass with evidence for each check that ran clean — for example Socket.io with a strict CORS origin allowlist, authentication middleware in `io.use()`, message schema validation and per-client rate limiting. The same holds when the repository shows the service is not reachable from external networks (a loopback bind, an unpublished port). This is a Pass, not a Skip: a Skip is a check that did not run.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

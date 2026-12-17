@@ -14,7 +14,7 @@ Use the CycloneDX VEX JSON format. The output file should be named `VEX.cdx.json
 
 ### 1. Collect Dependency Findings
 
-Run `npm audit --json` (or the equivalent for your package manager) and collect all CVE identifiers from the output. Cross-reference these with Snitch Category 27 (Dependencies) findings.
+Collect the CVE identifiers from the Category 27 (Dependencies) Findings in the report. When the host allows it, refresh them with the project's package-manager audit command (`npm audit --json` or the equivalent). Every vulnerability in the document must correspond to a Finding in the report, and every Category 27 advisory Finding must appear in the document.
 
 ### 2. Create VEX Entries
 
@@ -85,9 +85,34 @@ For each CVE found, create a VEX entry with the following fields:
 }
 ```
 
+Add the Finding's canonical identity (`references/finding-identity.md`) to each vulnerability so
+the VEX entry can be matched to the report and to a later scan:
+
+```json
+"properties": [
+  { "name": "snitch:identity", "value": "snitch-id/1|github.com/acme/shop|27|dependencies.known-vulnerability|package.json::example-package|-" },
+  { "name": "snitch:confidence", "value": "High" }
+]
+```
+
+Rules for the analysis state:
+
+- `not_affected` needs the reachability Evidence the report holds for that Finding: the trace or
+  the gate, with file:line, in `analysis.detail`. An evidenced unreachable defect is reported as
+  Informational in the report and as `not_affected` with a justification here. Never choose
+  `not_affected` because no caller was found; that is `under_investigation`.
+- `resolved` needs the resolution evidence in `references/scan-history.md`. A dependency Finding
+  that a narrower scan did not reach is `under_investigation`, not `resolved`.
+- `false_positive` needs a `.snitch-ignore` entry with that status and its reason.
+- The advisory rating in `ratings` is the advisory's own. The report's severity for this project
+  goes in a `snitch:severity` property and may differ.
+
 ### 4. Save the Output
 
-Save the completed VEX document as `VEX.cdx.json` in the project root or the designated security artifacts directory.
+Run `references/redaction-gate.md` on the document, then save it as `VEX.cdx.json` in the project
+root or the designated security artifacts directory. If the host cannot write files, print it
+inline and say it was not saved. If the advisory lookup could not run (no network or package
+manager), do not generate a VEX document from memory: say what is missing.
 
 ## Integration with Compliance
 

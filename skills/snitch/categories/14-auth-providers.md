@@ -4,7 +4,9 @@
 > **Owns:** what is specific to a hosted auth provider — its secrets, its middleware registration,
 > its callback and issuer configuration. Everything a provider shares with hand-rolled auth belongs
 > elsewhere: route-level auth coverage, cookie/session config, open redirect and token storage are
-> Category 4; the JWT algorithm class is Category 63; CSRF is Category 47.
+> Category 4; the JWT algorithm class is Category 63; CSRF is Category 47. A provider's own
+> `redirect` / `signIn` callback is judged here; an application-level redirect parameter is
+> Category 4.
 
 ### Detection
 - `@clerk/nextjs`, `@auth0/nextjs-auth0`, `next-auth`, `@auth/core`, `@auth/*` adapter imports
@@ -23,27 +25,41 @@
 
 #### Clerk Critical
 - `CLERK_SECRET_KEY` in client-side code or `NEXT_PUBLIC_*`
-- Missing `authMiddleware` or `clerkMiddleware` on protected routes
+- A protected route that no Clerk check covers: no `clerkMiddleware` / `authMiddleware` registered
+  for its path, or `clerkMiddleware` registered with no protection call for that path
+  (`auth.protect()` or an equivalent signed-in check in the middleware callback), and no `auth()`
+  check in the route itself. Registering `clerkMiddleware()` is not protection on its own: it
+  protects only the paths its callback protects (Clerk's Next.js quickstart, read 2026-12-16: "By
+  default, clerkMiddleware() will not protect any routes"; `@clerk/nextjs` 6.12.0 source returns
+  `NextResponse.next()` when no handler is given. Confirm for another major version)
 
 #### Auth0 Critical
 - `AUTH0_SECRET` or `AUTH0_CLIENT_SECRET` in frontend code
-- `AUTH0_ISSUER_BASE_URL` mismatch with allowed callback URLs
 
 #### Auth.js / NextAuth Critical
 - The Auth.js secret (`AUTH_SECRET` on v5, `NEXTAUTH_SECRET` on v4) exposed in client code
 - That secret's literal value shorter than 32 characters — check whichever name the project uses
 - `secret` option missing from the Auth.js config **and** neither env name set
-- `callbacks.redirect` / `callbacks.signIn` returning a caller-supplied value with no validation
 
 #### High (All Providers)
-- Provider secret reachable from a client bundle
-- Callback / redirect URI allowlist configured to a wildcard, or the configured issuer base URL not
-  matching the allowed callback URLs
+- Any other provider secret (an OAuth client secret such as `AUTH_GITHUB_SECRET`, a provider webhook
+  signing secret) reachable from a client bundle. The secrets named in the Critical lists above stay
+  Critical
+- Callback / redirect URI allowlist configured to a wildcard, where the allowlist is in the
+  repository (tenant configuration as code, infrastructure files)
+- Auth.js `callbacks.redirect` / `callbacks.signIn` returning a caller-supplied value with no
+  validation. It sends a signed-in user to an address the caller chose; it does not by itself
+  give access to an account, so it is not in the Critical lists
+
+The headings above are this category's severity tiers and they are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. Every check in this category is
+under exactly one heading.
 
 ### NOT Vulnerable
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` in client (expected)
 - Secret keys in server-only code
-- Auth middleware properly applied at router level
+- Auth middleware properly applied at router level — a route with no check in its own body is a
+  Pass when the middleware protects its path
 - An Auth.js v5 app that sets `AUTH_SECRET` and never mentions `NEXTAUTH_SECRET` — the v4 name is
   simply gone, not missing
 
@@ -55,7 +71,7 @@
 ### Evidence Chain
 - Quote the secret exposure or missing-protection file:line (the `CLERK_SECRET_KEY` / `AUTH0_SECRET` / `AUTH_SECRET` reference, or the middleware/config gap)
 - For client exposure: show why the file ships to the browser (`NEXT_PUBLIC_` prefix, client component, frontend bundle path)
-- For missing middleware: quote `middleware.ts` (or note its absence) and name at least one protected route left uncovered by the matcher
+- For missing middleware: quote the middleware file (or note its absence) and name at least one protected route left uncovered by the matcher
 - For a weak/missing Auth.js secret: name which env variable the project uses (`AUTH_SECRET` or `NEXTAUTH_SECRET`), and quote the config showing the `secret` option absent or the literal shorter than 32 characters
 - State the impact link: session forgery from a guessable secret, or auth bypass on a route the provider's middleware matcher does not cover
 
@@ -65,6 +81,7 @@
 - **Low**: Auth provider detected but route protection and secret sourcing can't be established from the audited files — tag `needs human verification`.
 
 ### Files to Check
-- `middleware.ts`, `middleware.js`
+- `middleware.ts`, `middleware.js`; `proxy.ts`, `proxy.js` (the name the same file takes on Next.js
+  versions after 15) — at the project root or under `src/`
 - `**/auth/**`, `pages/api/auth/**`, `app/api/auth/**`
 - `auth.config.*`, `auth.ts`, `.env*`

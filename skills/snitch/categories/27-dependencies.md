@@ -44,6 +44,14 @@ Parse the output and report:
 - **Critical or High in devDependencies** — still report at its severity. A dev-server or test-runner RCE executes on developer machines and in CI, which is where the credentials are. "It doesn't ship to production" bounds the blast radius, not the severity
 - **`MAL-` prefixed OSV advisories** (known-malicious packages) — always Critical, regardless of scope. Note these come from `osv-scanner` or a direct OSV query; `npm audit` / `yarn audit` / `pip-audit` do not emit `MAL-` identifiers, so absence in their output is not evidence of absence
 
+**When no audit command can run** (no network, no package manager on the host): record the
+advisory check as a Skip with that reason and what would unblock it, and still perform every check
+that needs no feed: the lockfile, the version ranges, the `deprecated` fields, the CI install and
+audit steps, and the runtime pins. Never judge an advisory from memory. An audit result that
+arrives with the task (pasted `npm audit` output, a statement that the audit is clean) is recorded
+as supplied, with who supplied it; it is not a Pass this scan earned and it does not replace the
+Skip.
+
 ### What to Search For
 - Missing lockfile entirely (non-deterministic installs); mixed lockfile + bare manifest where the lockfile is stale
 - Wildcard or open-ended version ranges (`"lodash": "*"`, `requests>=2`, `serde = "*"`, `latest`) — "whatever resolves at install time" is a security regression risk
@@ -52,7 +60,10 @@ Parse the output and report:
   Any threshold in this file would be a **false negative generator**: a stale "safe above X" reads as a Pass, and the scanner writes a confident clean result on an affected version. Four such thresholds previously written here were each checked against OSV and all four were wrong — every one named a "safe" version that had since acquired advisories. Names age well; numbers do not.
 - `requirements.txt` entries with no version constraint and no `--hash` pin
 - Dev-only deps referenced in production code paths
-- No `npm audit` / `pip-audit` / equivalent step in CI
+- No `npm audit` / `pip-audit` / equivalent step in CI, in a repository whose CI configuration is in scope
+- A CI install command that does not hold the build to the committed lockfile (`npm install` where
+  `npm ci` would fail on a lockfile that disagrees with the manifest). For another package manager,
+  read its documentation for the install mode that fails on lockfile drift; do not assume one
 - Prioritize advisory lookups for widely deployed package names above; no hardcoded safe-version thresholds.
 
 ### Actually Vulnerable
@@ -62,14 +73,23 @@ Parse the output and report:
 - Transitive deps resolving to known-malicious packages (`MAL-` OSV advisories, yanked-malicious registry entries)
 - Security-critical package pinned to an end-of-life major version
 - Production manifest using `latest` or `*` ranges with no lockfile committed
+- The same open-ended range with a lockfile committed: a lesser Finding, because the lockfile pins
+  what installs today and the range decides only what the next lockfile update takes (see Severity)
 - Unconstrained `requirements.txt` (bare package names, no `--hash`)
-- A lockfile pinning a yanked or deprecated package with a successor available
+- A lockfile entry, or the registry, marking a package deprecated or yanked. The quoted
+  `deprecated` message is the evidence; a named successor is not required
+- CI configuration in scope that installs dependencies and runs no advisory check, or installs
+  with a command that does not fail when the lockfile and the manifest disagree
 - The runtime itself pinned to an end-of-life line, or to an exact version below its line's latest security release (see Runtime version below)
 
 ### NOT Vulnerable
 - Lockfile present and committed; versions outside any published vulnerable range
+- A bounded range (`^1.2.3`, `~1.2.3`, `>=1.2 <2`) is not an open-ended range, with or without a
+  lockfile. Do not report every caret range
 - Well-known packages from verified publishers, on current or recent major versions
-- Vulnerabilities only in devDependencies not shipped to production
+- Low or Moderate advisories only in devDependencies not shipped to production: note them at lower
+  priority. A Critical or High advisory in a devDependency is still reported at its severity
+  (Active Audit Step)
 - Intentional transitive pins via `overrides` / `resolutions` in the manifest
 - Internal / forked packages where the org maintains its own security review
 - Package manager audit returns zero Critical/High findings
@@ -90,10 +110,80 @@ A finding's Evidence block must show:
 - The source of the advisory: audit command output (Active Audit Step) or, in pure-skill mode, the lockfile inspection that matched it
 - The reachability result: import/call site file:line for the vulnerable function, or an explicit "(unreachable)" note with downgraded severity
 - Scope: whether the package is in `dependencies` (production) or `devDependencies`
+- For a Finding that rests on no advisory (an open-ended range, a missing or stale lockfile, a
+  deprecation, a CI step, a runtime pin), the advisory and reachability lines above do not apply.
+  Quote the manifest, lockfile, workflow or pin line that is the defect, and for an absence name
+  what was searched for and where
+
+### Severity
+
+Each row is decided by what the files show. Use the first row that matches.
+
+| Condition | Severity |
+|---|---|
+| A `MAL-` advisory, or a registry entry yanked as malicious, for a package the lockfile resolves | Critical |
+| An advisory matching the locked version of a production dependency, reachable or reachability unknown | The advisory's own severity |
+| The same, with the vulnerable function shown unreachable (Reachability Analysis) | Informational |
+| A Critical or High advisory in a devDependency | The advisory's own severity |
+| A Moderate or Low advisory in a devDependency | Low |
+| An open-ended range (`*`, `latest`, `x`, `>=1.2` with no upper bound, a bare name in `requirements.txt` with no `--hash`) on a production dependency, and **no lockfile committed** for that manifest | High |
+| The same open-ended range where a committed lockfile pins the resolved version | Low |
+| No lockfile committed for a manifest that declares dependencies | Medium |
+| A committed lockfile that does not satisfy its manifest (a declared package missing from it, or a locked version outside the declared range) | Medium |
+| A production dependency the lockfile or registry marks deprecated or yanked, which the scanned source imports, or whose use cannot be checked because the source is out of scope | Medium |
+| A deprecated or yanked dependency with no import in the scanned source, or declared only under devDependencies | Low |
+| A dependency pinned to a major line its maintainers have declared end-of-life, status read from the project's own page with the date read | Medium |
+| CI configuration in scope installs dependencies and no workflow runs an advisory check | Low |
+| A CI install command that does not fail on lockfile drift, with a lockfile committed | Low |
+| The runtime | See Runtime version below |
+
+An open-ended range with no lockfile is two Findings, the missing lockfile and the range: adding a
+lockfile leaves the range to decide the next update, and bounding the range leaves installs
+unpinned. With no CI configuration in scope, the two CI rows have no subject: record that under
+Context Check 4 and report neither.
+
+### Identity
+
+- **Rule IDs.** `dependencies.advisory-match`, `dependencies.malicious-package`,
+  `dependencies.open-ended-range`, `dependencies.missing-lockfile`, `dependencies.stale-lockfile`,
+  `dependencies.deprecated-package`, `dependencies.eol-major`, `dependencies.no-ci-audit`,
+  `dependencies.unlocked-ci-install`, `dependencies.runtime-eol`, `dependencies.runtime-behind`,
+  `dependencies.runtime-pins-disagree`.
+- **A Finding about one package** is anchored at the manifest entry that declares it
+  (`package.json::dependencies.request`), one Finding per package per rule ID. The lockfile entry
+  and its `deprecated` field are Evidence, not the anchor. Two deprecated packages are two
+  Findings. A transitive package that no manifest declares is anchored at its lockfile entry
+  (`package-lock.json::node_modules/<name>`), because no manifest entry exists.
+- **A missing or stale lockfile** is one Finding per manifest, anchored at the manifest's
+  dependency table (`package.json::dependencies`, `composer.json::require`).
+- **A CI Finding** is anchored at the job that installs the dependencies
+  (`.github/workflows/ci.yml::jobs.test`). A missing audit step and an unlocked install in one job
+  are two Findings with two rule IDs: each is fixed without the other.
+- **A runtime Finding** is anchored at the deployed pin: the stage of the Dockerfile whose `FROM` instruction
+  names the runtime (`Dockerfile::<module>` for an unnamed stage, `Dockerfile::<stage>` for one
+  named with `AS <stage>`, with `FROM` as the `instance`), the CI job, or the platform runtime
+  key. One Finding per runtime per rule ID. Every other pin of the same runtime
+  is Evidence in that Finding.
+
+### CWE by finding class
+
+The manifest's `CWE-1395` is the default. Tag each Finding with the row that fits; the default is
+accepted where a row names another.
+
+| Finding | CWE |
+|---|---|
+| Advisory match, malicious package | CWE-1395 (Dependency on Vulnerable Third-Party Component) |
+| End-of-life runtime line, end-of-life major, deprecated or yanked package | CWE-1104 (Use of Unmaintained Third Party Components) |
+| Open-ended range, missing or stale lockfile, unlocked CI install | CWE-1357 (Reliance on Insufficiently Trustworthy Component) |
+| Runtime behind its line's security release, pins disagree, no advisory check in CI | CWE-1395 |
 
 ### Confidence Scoring
 - **High**: audit command output matches a Critical/High advisory to the exact locked version; or a `MAL-` advisory — especially when reachability is confirmed or the package is a production dependency
-- **Medium**: version-heuristic finding without deterministic audit output (visibly old pin, open-ended range, missing lockfile), or an advisory match where reachability could not be established
+- **High** also: a fact read directly from a file in scope, with the line quoted: a `deprecated`
+  field in the committed lockfile, an open-ended range in the manifest, a lockfile absent from a
+  directory that was listed, a CI install or audit step, a runtime pin together with the schedule
+  that was read. The defect is the quoted line; nothing is inferred
+- **Medium**: a visibly old pin judged with no advisory or schedule read, or an advisory match where reachability could not be established
 - **Low**: a transitive resolution that cannot be confirmed from the lockfile — tag `needs human verification`
 
 ### Files to Check
@@ -160,9 +250,37 @@ Read every pin, then decide which one is **deployed**. A `.nvmrc` governs laptop
 the deployed pin. Where the pins disagree, report that as its own finding — the one that is tested is
 not the one that runs.
 
+A Dockerfile or platform runtime field is the deployed pin for the directory it builds. Assume it
+ships unless a file in scope says otherwise (a path under `test/` or `examples/`, a compose profile
+used only for development), and state the assumption. The assumption alone does not lower
+confidence. Where a schedule is supplied with the task because the network is unavailable, use it
+as the schedule read and cite it with its date; "status was not checked" is for a run that has no
+schedule at all.
+
+**An advisory or schedule that does not mention a line says nothing about that line.** Vendors stop
+assessing a line when it reaches end-of-life, so an advisory's affected list usually names
+supported lines only. Decide from what the advisory or schedule states:
+
+| What the source states about the pinned line | Treat the advisory as |
+|---|---|
+| Names the line as affected, with or without a fix | Affecting the line. It can raise the Finding (below) |
+| Names the line as not affected | Not affecting the line. Say so, with the quote |
+| Does not name the line, and the line is end-of-life | Not assessed. Keep the end-of-life Finding at its own tier, name the advisory, and say the vendor did not assess the line. Do not raise the severity on it and never write that the line is unaffected |
+| Does not name the line, and the line is supported | Not affecting the line, as far as the source shows. Quote the affected list |
+
+A schedule that omits a line altogether (no row, no status) leaves the line's status unknown:
+record a Skip for that pin's currency check and name the page that would settle it. Do not infer
+end-of-life from a version number.
+
 - **End-of-life line** (no further security releases for that line) → **High**. The fix is a line
-  migration, not a version bump; say so. Raise to Critical when a currently published advisory for
-  that runtime is reachable from unauthenticated input in this project.
+  migration, not a version bump; say so. Raise to **Critical** when all three hold: a published
+  advisory names this line as affected; the line has no fixed release; and the advisory is
+  reachable from unauthenticated input in this project. Reachable means either a call site in
+  scope that passes untrusted input to the affected runtime function, quoted, or an advisory that
+  states the bug is reached through the runtime's own request handling before application code
+  runs, on a pin that runs that request handling (a web SAPI image, an application server image).
+  The tier is the Finding's severity. The advisory's own rating goes in the Evidence and does not
+  cap it.
 - **Supported line, exact pin below its latest security release** → **High** when a fixed advisory is
   reachable from untrusted input (outbound `fetch()` to an attacker-influenced URL, decompression of
   untrusted bytes, TLS hostname checks on user-supplied hosts, request parsing in a web SAPI);
@@ -172,17 +290,21 @@ not the one that runs.
   patch release until something pulls, so a CI build without `docker pull` / `docker build --pull`
   is still on whatever it pulled last. Category 42 owns the reproducibility side of an unpinned tag.
 - **Pins disagree** (`.nvmrc` on one line, `Dockerfile` on another) → **Medium**, in addition to
-  whatever the deployed pin earns on its own.
+  whatever the deployed pin earns on its own. One Finding per runtime, listing every pin. A local
+  or CI pin that sits on an end-of-life line and differs from the deployed pin is Evidence in this
+  Finding, not a second end-of-life Finding: the deployed pin carries the end-of-life severity.
 - **No pin anywhere** → report as a gap under Context Check 2; it is not a vulnerability by itself.
 
 Evidence for a runtime finding: the pin quoted with file:line, which surface it governs (deployed or
 local), the line's status and the latest security release as read from the schedule with the date
-read, and — for a High — the import or call site that makes the runtime's advisory reachable, or an
-explicit "reachability not established" with the severity held at Medium.
+read, and — for a supported line reported at High, or an end-of-life line raised to Critical — the
+import or call site (or the advisory's own statement about request handling) that makes the
+runtime's advisory reachable. Without it, say "reachability not established" and hold the severity
+at the lower tier: Medium for the supported line, High for the end-of-life line.
 
 ### Supply-chain ownership
 
-Category 66 owns package-name deception and lifecycle-script behavior; Category 31 owns workflow trust, and Category 45 owns AI-tool configuration. Route each defect to its selected owner, without duplicate Findings. Category 27 owns advisory matches, deprecation evidence and lockfile/install reproducibility. Package age alone is not evidence of compromise; registry facts must be fetched, never guessed.
+Category 66 owns package-name deception and lifecycle-script behavior; Category 31 owns workflow trust, Category 33 owns unused packages and build or test tools listed under production `dependencies`, and Category 45 owns AI-tool configuration. Route each defect to its selected owner, without duplicate Findings. Category 27 owns advisory matches, deprecation evidence and lockfile/install reproducibility. A package that is both deprecated and unused carries one Finding here and one under Category 33 when both are selected: the defects and the rule IDs differ. Package age alone is not evidence of compromise; registry facts must be fetched, never guessed.
 
 ### Reference
 The Active Audit Step above is the authoritative path — the package manager's own audit command queries the live advisory database, so it returns severity buckets, CVE links, and affected ranges that no amount of version-guessing can reproduce. Run it. Where the network is unavailable, enumerate pinned deps in the lockfiles and flag anything visibly old or matching a known advisory pattern; precision drops sharply without advisory data, so mark version-heuristic findings Medium confidence or below and say in the finding that no advisory lookup was possible.

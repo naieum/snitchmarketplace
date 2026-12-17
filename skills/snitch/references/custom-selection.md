@@ -127,10 +127,10 @@ Support flexible matching:
 "secrets" or "hardcoded secrets" -> 3
 "auth" or "authentication" -> 4
 "ssrf" or "server-side request forgery" -> 5
-"supabase" -> 6
-"rate" or "rate limiting" -> 7
+"supabase" or "rls" or "row level security" or "security_invoker" -> 6
+"rate" or "rate limiting" or "x-forwarded-for" or "client ip" or "ip spoofing" -> 7
 "cors" -> 8
-"crypto" or "cryptography" -> 9
+"crypto" or "cryptography" or "padding oracle" -> 9
 "dangerous" or "dangerous patterns" -> 10
 "logging" or "data exposure" -> 12
 "stripe" -> 13
@@ -159,7 +159,7 @@ Support flexible matching:
 "token" or "token lifetime" or "session lifetime" or "token expiry" or "refresh token" or "session timeout" -> 39
 "tunnel" or "ngrok" or "cloudflared" or "cloudflare tunnel" or "wrangler" or "miniflare" or "dns resolver" or "dns security" -> 40
 "container" or "docker" or "dockerfile" -> 42
-"iac" or "infrastructure as code" or "terraform" or "kubernetes" or "k8s" or "cloudformation" or "cloud" or "cloud security" or "imdsv2" -> 43
+"iac" or "infrastructure as code" or "terraform" or "kubernetes" or "k8s" or "cloudformation" or "cloud" or "cloud security" or "imdsv2" or "rapid reset" or "http/2" -> 43
 "api" or "api security" or "openapi" or "swagger" or "graphql" or "rest api" -> 44
 "ai tool" or "mcp" or "mcp server" or "ai supply chain" or "skill security" or "plugin security" or "tool poisoning" -> 45
 "csrf" or "cross-site request forgery" or "anti-forgery" -> 47
@@ -169,7 +169,7 @@ Support flexible matching:
 "debug" or "debug endpoints" or "metrics endpoint" or "profiling" -> 51
 "secrets rotation" or "key rotation" or "credential rotation" or "rotate secrets" -> 52
 "ccpa" or "sox" or "sarbanes-oxley" or "california privacy" -> 53
-"oauth" or "oidc" or "openid" or "openid connect" or "oauth2" or "saml" or "sso" or "single sign-on" or "federated identity" or "enterprise sso" or "xsw" or "signature wrapping" -> 54
+"oauth" or "oidc" or "openid" or "openid connect" or "oauth2" or "saml" or "sso" or "single sign-on" or "federated identity" or "enterprise sso" or "xsw" or "signature wrapping" or "account linking" -> 54
 "microservices" or "service mesh" or "istio" or "envoy" or "k8s networking" -> 55
 "websocket" or "ws" or "wss" or "socket.io" or "websocket security" -> 56
 "graphql deep" or "graphql security" or "graphql introspection" or "graphql depth" -> 57
@@ -184,7 +184,7 @@ Support flexible matching:
 "typosquatting" or "postinstall" or "install scripts" or "malicious packages" -> 66
 "type coercion" or "type juggling" or "loose comparison" -> 67
 "agent injection" or "agent prompt injection" or "indirect prompt injection" -> 68
-"header injection" or "crlf" or "response splitting" or "header smuggling" -> 72
+"header injection" or "crlf" or "response splitting" or "header smuggling" or "request smuggling" or "desync" -> 72
 "cache poisoning" or "web cache" or "web cache poisoning" or "cache deception" or "cacheability" or "cdn cache" or "cache-control" -> 73
 "vulnerable dependencies" or "sca" or "osv" -> 27  (alias of merged 69)
 "dead code" -> 33  (alias of merged 70)

@@ -99,20 +99,52 @@
 7. Are S3 or cloud storage buckets for backups configured with restrictive access policies?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
-1. [ ] Confirmed backup files are not stored in web-accessible directories (public/, static/, www/)
-2. [ ] Verified backup output is encrypted before storage (piped through gpg, openssl, age, or stored in encrypted S3)
-3. [ ] Checked backup scripts for hardcoded credentials (inline passwords, PGPASSWORD in script)
-4. [ ] Verified backup scripts check exit codes and have alerting on failure
-5. [ ] Confirmed S3 backup buckets have `BlockPublicAccess` enabled and restrictive bucket policies
-6. [ ] Checked for backup retention and rotation policy (lifecycle rules, pruning logic)
-7. [ ] Verified this is not a development-only backup process with no real sensitive data
+Before reporting, check ALL of these and quote what decided each. Each is a question the files answer, never an outcome to assume:
+1. [ ] Where backup files are written, and whether that directory is web-accessible (public/, static/, www/)
+2. [ ] Whether backup output is encrypted before storage (piped through gpg, openssl, age, or stored in encrypted S3)
+3. [ ] Whether backup scripts or committed credential files carry credentials (inline passwords, PGPASSWORD in script, `.pgpass`)
+4. [ ] Whether backup scripts check exit codes and have alerting on failure
+5. [ ] Whether S3 backup buckets have `BlockPublicAccess` enabled and restrictive bucket policies
+6. [ ] Whether a backup retention and rotation policy exists (lifecycle rules, pruning logic)
+7. [ ] Whether this is a development-only backup process with no real sensitive data
+
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. The bucket rows match the tiers
+Category 43 gives the same resources. A backup the repository does not show to be development
+data is rated as production.
+
+| Evidence | Severity |
+|---|---|
+| A production database backup written to, or committed in, a directory that a quoted server or static middleware serves with no authentication in front of it | **Critical** |
+| A backup bucket policy with `Effect: Allow`, a wildcard principal and no constraining condition; a backup bucket ACL of `public-read` or `public-read-write` | **Critical** |
+| A backup file in a directory that is served by convention (`public/`, `www/`, `htdocs/`), where the server configuration is not in scope | **High** |
+| A public access block on a backup bucket with any of the four settings omitted or `false`, where a public policy or public ACL on that bucket is in scope | **High**. The exposure itself is rated on the grant's own Finding |
+| The same ineffective public access block with no public grant in scope | **Medium** |
+| A credential in a backup script or in a committed credential file (`.pgpass`, `.my.cnf`, an inline `PGPASSWORD=` literal, a `-p` literal, cloud keys) | **High**. Redact the value |
+| A production backup stored without encryption: a plaintext dump written to disk or object storage, `StorageEncrypted: false`, an upload with no server-side encryption on a bucket that sets none | **Medium** |
+| A backup script that does not check for failure and sends no alert when the dump fails | **Medium** |
+| A password passed as a command-line argument, where the value is not in the repository | **Low** |
+| No `aws:SecureTransport` condition on the backup bucket; a dump taken over a connection with TLS off | **Low** |
+| No integrity check or restore test; no retention or pruning rule; no copy in a second region | **Low** |
+| The Low-confidence case: the bucket, snapshot schedule or managed backup is declared outside the repository | **Medium**, Low confidence, `needs human verification`. One item that lists what to confirm |
+
+- **Served means quoted.** The first row needs both halves: the path the backup is written to and
+  the line that serves that directory. With only the write path, use the third row.
+- **A dump that is both exposed and unencrypted** is one Finding at the exposure's tier, with the
+  missing encryption named in its Evidence. A second Finding for the encryption is allowed by
+  `references/finding-identity.md` and takes Medium.
+- **Two resources, two Findings.** A public policy and an ineffective public access block on one
+  bucket are two Findings, at Critical and High.
+- The three Low absences in the eleventh row stay Low whatever the data is. They decide whether a
+  recovery works. They do not give an attacker anything.
 
 ### Confidence Scoring
-- **HIGH**: Database backup written to web-accessible directory without encryption. Backup script with hardcoded credentials visible in process listing. S3 backup bucket with public access enabled. Or backup script with no exit code checking (silent failures).
-- **MEDIUM**: Backups are encrypted but stored only in a single region with no geo-redundancy. Or backup retention exists but no automated restore testing to verify backup integrity.
-- **LOW**: Backups are managed by a cloud provider (RDS automated backups, managed database snapshots) which handles encryption, retention, and redundancy at infrastructure level.
-- **SKIP**: Backup script encrypts with GPG before uploading to encrypted S3 bucket with BlockPublicAccess, lifecycle rules, and cross-region replication. Credentials from secrets manager. Automated restore tests in CI.
+- **HIGH**: The defect is quoted directly. Database backup written to web-accessible directory without encryption. Backup script or committed credential file with a hardcoded credential. S3 backup bucket with public access enabled. Or backup script with no exit code checking (silent failures).
+- **MEDIUM**: The Finding is an absence in backup configuration the repository declares, established by searching the files that could hold it: backups stored only in a single region with no geo-redundancy, no retention rule, or no automated restore testing to verify backup integrity.
+- **LOW**: The deciding configuration is outside the repository: the bucket, snapshot schedule or managed-database backup is declared elsewhere or operated by a cloud provider, so its encryption, access, retention and redundancy cannot be read. Tag `needs human verification` and list what to confirm.
+- **Not a Finding**: Backup script encrypts with GPG before uploading to encrypted S3 bucket with BlockPublicAccess, lifecycle rules, and cross-region replication. Credentials from secrets manager. Automated restore tests in CI. Record this as a Pass with that evidence. It is not a Skip: a Skip is a check that did not run.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

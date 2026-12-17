@@ -53,6 +53,33 @@ A finding's Evidence block must show:
 - That no other layer sets it: framework config, middleware, helmet, and platform config files all checked
 - For infrastructure-level claims: the hosting platform that would (or would not) inject the header
 
+### Severity
+
+A missing or weak header is defence in depth: an attacker needs a second defect (an injection, a
+page that can be framed, a first plaintext request) before the header matters. Nothing in this
+category is above Medium. Use the first row that the quoted evidence meets. These tiers are final:
+do not apply the adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| No `Content-Security-Policy` on a browser-served application | **Medium** |
+| A CSP whose script directives carry `'unsafe-inline'` with no nonce or hash, carry `'unsafe-eval'`, or allow a wildcard source (`*`, `https:`, `*.example.com`) | **Medium** |
+| No clickjacking protection: neither `X-Frame-Options` nor a CSP `frame-ancestors` directive | **Medium** |
+| No `Strict-Transport-Security` on a production deployment | **Medium** |
+| A CSP with a script allowlist and no `base-uri` | **Medium** |
+| A CSP with no `object-src 'none'` and no `default-src` that is `'none'` | **Medium** |
+| No `Cross-Origin-Opener-Policy`, with the cross-origin-sensitive surface quoted (a window opened to or from another origin, or cross-origin-sensitive data on the page) | **Medium** |
+| No `X-Content-Type-Options: nosniff` | **Low** |
+| A nonce- or hash-based CSP with no `'strict-dynamic'` | **Low** |
+| No `Referrer-Policy`, or a policy that sends the full URL cross-origin (`unsafe-url`, `no-referrer-when-downgrade`), where a quoted page URL carries a token or personal data and the page links to or loads from another origin | **Low** |
+| No `Trusted-Types` directive, where Category 2 found DOM-sink assignments | **Informational** |
+
+- One policy that meets several rows gives one Finding per row it fails, each at the policy's
+  anchor with its own rule ID. Each takes its own row's tier.
+- A missing `Referrer-Policy` with no such URL quoted is a note, not a Finding, and has no tier.
+- A header whose presence cannot be read because a platform outside the repository may set it
+  keeps its row's tier. The doubt lowers confidence, not severity.
+
 ### Confidence Scoring
 - **High**: every header-setting location checked (framework config, middleware, helmet, platform files) and the header is absent or explicitly weak (`unsafe-inline` + `unsafe-eval`, wildcard sources) on a browser-served app
 - **Medium**: header absent in code but the hosting platform (Vercel, Cloudflare, load balancer) may inject it, or `unsafe-inline` may be framework-required alongside nonces

@@ -58,33 +58,37 @@ Covers ngrok, Cloudflare (cloudflared / Workers / Wrangler), and DNS resolvers.
 
 ### Actually Vulnerable
 
-#### Critical
-- ngrok authtoken in any tracked file (credential leak — attacker can hijack your tunnels)
-- cloudflared tunnel token or credentials JSON committed to git
-- Cloudflare API token (`CF_API_TOKEN`, `CLOUDFLARE_API_TOKEN`) hardcoded in source
-- Plaintext secrets in `wrangler.toml` `[vars]` section (API keys, passwords, connection strings)
-- `.dev.vars` or `.wrangler/` directory tracked in git
+**Severity.** The lists below are this category's tiers, and they are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. A credential in a tracked file is
+High, the tier Category 3 gives a committed credential. It is Critical only on the evidence
+Category 3's Critical row asks for: the repository or the scan context shows that people outside
+the organization can read the file (a public repository, a published package or image). Each
+other item is decided by the setting, URL or command quoted in the Finding.
 
 #### High
-- Hardcoded ngrok/cloudflared tunnel URLs in production code or config
-- `trycloudflare.com` URLs in non-dev context (common C2 indicator)
+- ngrok authtoken in any tracked file (credential leak — attacker can hijack your tunnels)
+- cloudflared tunnel token or credentials JSON committed to git, including a literal `TUNNEL_TOKEN` value in a tracked docker-compose file or a literal `--token` value in a tracked script
+- Cloudflare API token (`CF_API_TOKEN`, `CLOUDFLARE_API_TOKEN`) hardcoded in source
+- Plaintext secrets in `wrangler.toml` `[vars]` section (API keys, passwords, connection strings)
+- `.dev.vars` tracked in git, or a tracked file under `.wrangler/`, that holds a credential value
 - `--no-tls-verify` or `noTLSVerify: true` in tunnel config (disables TLS validation)
-- `proxy-dns` usage (deprecated, vulnerable DNS library)
-- `TUNNEL_TOKEN=` inline in docker-compose files
-- Hardcoded DNS resolver IPs without configurable override
 - DNS rebinding protection explicitly disabled
 
 #### Medium
-- ngrok or cloudflared invocation in production scripts or Dockerfiles (dev tool shipped to prod)
+- `.dev.vars` or `.wrangler/` directory tracked in git with no credential value in the tracked files
+- Hardcoded ngrok/cloudflared tunnel URLs in production code or config
+- `trycloudflare.com` URLs in non-dev context (common C2 indicator)
+- `proxy-dns` usage (deprecated, vulnerable DNS library)
+- ngrok, or a cloudflared quick tunnel (`cloudflared tunnel --url`), invoked in production scripts or Dockerfiles (dev tool shipped to prod). A named cloudflared tunnel run from a token or a credentials file is a production ingress: judge it by how its credential is supplied and by its ingress settings, not by its presence
 - `compatibility_date` in wrangler config older than 12 months
 - Plaintext DNS resolution (port 53) without DoH/DoT fallback
-- Non-configurable resolver (hardcoded with no env var fallback)
+- Hardcoded DNS resolver IPs with no configurable override (no environment variable or configuration fallback)
 - DNSSEC explicitly disabled in configuration
 - Secrets passed via miniflare command-line flags
 
 ### NOT Vulnerable
 - ngrok in development-only scripts with proper .gitignore for `.ngrok2/`
-- `NGROK_AUTHTOKEN` referenced via `process.env` without inline value
+- `NGROK_AUTHTOKEN` or `TUNNEL_TOKEN` referenced from the environment (`process.env`, `${TUNNEL_TOKEN}` in a compose file) without inline value
 - cloudflared tunnel config referencing credentials file path (file itself not committed)
 - Wrangler secrets managed via `wrangler secret put` (encrypted server-side)
 - `.dev.vars` present but properly .gitignored
@@ -111,7 +115,7 @@ Covers ngrok, Cloudflare (cloudflared / Workers / Wrangler), and DNS resolvers.
 ### Confidence Scoring
 - **High**: a literal credential value committed in a tracked file at file:line, or TLS verification / DNS rebinding protection explicitly disabled in production config.
 - **Medium**: tunnel tooling or a hardcoded resolver is present but the prod-vs-dev context is uncertain, or a `[vars]` entry that may or may not be sensitive.
-- **Low**: reference-by-path patterns where the credential file's tracking status can't be verified, or dev tooling whose deployment usage is unknown — tag `needs human verification`.
+- **Low**: reference-by-path patterns where the credential file's tracking status can't be verified — tag `needs human verification`.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

@@ -27,7 +27,9 @@
 
 #### Medium
 - Phone numbers logged without masking
-- No verification of phone number ownership before sending
+- No verification of phone number ownership before sending. The message that carries the
+  verification code is not this Finding — ownership cannot precede the message that establishes it;
+  that endpoint is judged on number validation and rate limiting above
 
 ### NOT Vulnerable
 - Twilio credentials in server-only code
@@ -46,6 +48,22 @@
 - Controls checked on that path and found absent (no number validation, no ownership verification, no rate limit on the endpoint)
 - Source classification: user-controlled (`req.*`) vs hardcoded/ownership-verified numbers
 - For webhook findings: the handler file:line with `validateRequest` verified absent
+
+### Severity
+
+The Critical, High and Medium lists under Actually Vulnerable are this category's tiers. They are
+final: do not apply the adjustments in `references/standards-table.md` on top of them. Two items
+can describe one send call. Use the first row that the quoted evidence meets.
+
+| Evidence | Severity |
+|---|---|
+| The auth token, or the account SID with the auth token, in client code | **Critical** |
+| A request value reaches the destination of a send call with no format validation. The same call usually has no ownership check either: that is one Finding at this tier, not two | **High** |
+| A request value reaches the destination after format validation, with no ownership record checked, on a message that is not the verification code itself | **Medium** |
+| No rate limit on an endpoint that sends a message; no signature check on an inbound webhook | **High** |
+| A phone number written to a log without masking | **Medium** |
+
+The session a caller needs does not change a tier in this category.
 
 ### Confidence Scoring
 - High: complete trace of a `req.*` phone number to the send call with validation/rate limiting absent, or Twilio credentials verifiably in client-shipped code

@@ -51,7 +51,14 @@
   in `ApplicationController` and nowhere else, so that single line protects every subclass. Walk the
   chain up to `ActionController::Base` before reporting — flagging a subclass whose parent carries
   the call is a false positive across essentially the entire pre-5.2 population this rule exists for.
-  Absence from the **whole chain** is a **High** finding against every state-changing action.
+  Absence from the **whole chain** is **one High Finding**, not one per action. Anchor it at the
+  deciding setting when a setting decides (`config/application.rb::Shop.Application` for an explicit
+  `default_protect_from_forgery = false` or an override), or at the base controller when no setting
+  decides (`app/controllers/application_controller.rb::ApplicationController` under `load_defaults`
+  5.1 or earlier with no `protect_from_forgery` in the chain). List every unprotected
+  state-changing action in scope in its Evidence. An explicit
+  `skip_before_action :verify_authenticity_token` on a controller is a separate Finding at that
+  controller: it stays unprotected after the chain is fixed.
   If the deciding ancestor or config file is outside the scan scope, say which file you could not
   read and drop to Medium confidence (SKILL.md Rule 7) rather than assuming either default.
   A controller's own text is never sufficient evidence here; the deciding fact is always elsewhere
@@ -82,7 +89,7 @@
 - SPA applications using `Authorization: Bearer <token>` headers (not cookie-based auth)
 - Django REST Framework API views using token authentication (cookies not used)
 - GraphQL endpoints authenticated via headers, not cookies
-- Express routes whose chain contains a token verifier ahead of the handler — a maintained middleware (`csrf-csrf`, `@fastify/csrf-protection`), a framework-native check, or a hand-rolled double-submit/synchronizer verifier. **`csurf` itself is deprecated and archived**: its presence is evidence a defense was intended, not that it is maintained, and it must never be the *recommended fix*
+- Express routes whose chain contains a token verifier ahead of the handler — a maintained middleware (`csrf-csrf`, `@fastify/csrf-protection`), a framework-native check, or a hand-rolled double-submit/synchronizer verifier. **`csurf` itself is deprecated and archived**: its presence is evidence a defense was intended, not that it is maintained, and it must never be the *recommended fix*. A route behind a correctly wired `csurf` still has a token verifier, so this category records a Pass that names the package as archived; the unmaintained dependency is Category 27's Finding. `csurf` listed in a manifest and not wired into the route chain is not Pass evidence
 - Spring Security with CSRF enabled and Thymeleaf auto-injecting tokens
 - Rails controllers with `protect_from_forgery with: :exception` (default)
 - Stateless APIs using JWT in Authorization header
@@ -98,7 +105,7 @@
 7. Are `@csrf_exempt` or `skip_before_action` decorators justified (e.g., webhook endpoints with signature verification)?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
+These are separate checks. Before reporting a Finding, verify each item that applies to it:
 1. [ ] Confirmed the application uses cookie-based authentication or sessions (not token-based auth via headers)
 2. [ ] Verified state-changing operations (POST/PUT/DELETE) exist that modify data
 3. [ ] Checked the application setup for a token or origin verifier by behavior (any middleware name), and for Rails read `config/application.rb` for `load_defaults`
@@ -106,11 +113,43 @@ Before reporting, verify ALL of these:
 5. [ ] Checked session cookie `SameSite` attribute setting
 6. [ ] For `@csrf_exempt` endpoints, verified alternative protection exists (HMAC signature, webhook secret verification)
 
+### Severity
+
+Rate the Finding by what the forged request does, read from the quoted handler, and not by which
+framework marker is missing. A state-changing GET is rated by the same rows. Use the first row
+that the quoted evidence meets. These tiers are final: do not apply the adjustments in
+`references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A cookie-authenticated action has no effective verifier, and its quoted handler changes a credential or sign-in factor (password, email address, MFA setting, API key), moves money or changes a payment or plan, changes a role, permission or membership, or deletes an account | **High** |
+| Protection is off for a whole application or a whole controller chain that uses cookie sessions: `.csrf().disable()`, `WTF_CSRF_ENABLED = False`, no verifier in any route chain of the application, or no `protect_from_forgery` anywhere in a Rails ancestor chain under `load_defaults` 5.1 or earlier | **High**, whichever actions are in scope. The setting exposes every state-changing action, including those outside the scan |
+| One cookie-authenticated action has no effective verifier, the rest of the application is protected or a verifier is registered for other routes only, and its quoted handler changes other state: profile fields, preferences, content, a cart, or it signs the user out or revokes sessions | **Medium** |
+| `protect_from_forgery with: :null_session` on a non-API controller; `CSRF_COOKIE_SECURE = False`; a custom token that is random and bound to the session and is compared without a constant-time function | **Low** |
+
+- **No effective verifier** means the verifier is absent, skipped, exempted or disabled for the
+  action, or the token it checks is static, shared by all sessions or derived from a guessable
+  value such as the user ID. A weak token of that kind gets the tier of the action it guards.
+- **A form with no token field** is rated by the action it posts to, when no server-side verifier
+  covers that action.
+- **`SameSite` does not change the tier.** `SameSite=Lax` or `Strict` on the session cookie lowers
+  confidence, as Confidence Scoring says. `SameSite=None`, or no attribute, changes nothing.
+- A Low-confidence Finding keeps the tier of its row.
+- **Counting.** The second row is one Finding for the application or chain, anchored at the
+  deciding setting, or at the base controller or application setup when no setting decides, with
+  every unprotected state-changing action in scope listed in the Evidence. For a setup file of
+  top-level statements, the anchor is the binding the framework is configured on (`builder`,
+  `app`). The actions are not
+  further Findings of their own, even where one of them would meet the first row: when no
+  verifier exists anywhere in the application or chain, the second row decides the count. The first and third rows are one Finding per action. A skip or
+  exemption on one controller or route inside an application that the second row already covers
+  is its own Finding at that controller or route, because protecting the chain does not remove it.
+
 ### Confidence Scoring
-- **HIGH**: Web application with cookie-based session auth, HTML forms performing state-changing operations, and no CSRF middleware or token validation anywhere.
-- **MEDIUM**: CSRF middleware exists but `@csrf_exempt` or `skip_before_action` is used on state-changing endpoints without alternative protection (e.g., HMAC signature verification).
+- **HIGH**: every link is quoted: the cookie session, the state-changing handler, and the verifier's absence, exemption (`@csrf_exempt`, `skip_before_action`, `withoutMiddleware`) or disablement on that action, with the settings that decide the framework default read, and no alternative protection (an origin check, an HMAC signature) on the path. This holds whether the client is an HTML form or a script, and whether the rest of the application is protected.
+- **MEDIUM**: the defect is evidenced but one link rests on a file or setting that was not read: the framework default, a parent controller or middleware chain, or an alternative protection that could live in code outside the scope. Name what was not read.
 - **LOW**: Application uses `SameSite=Lax` cookies which provides partial CSRF protection, but no explicit CSRF tokens. Or CSRF protection might be handled at the API gateway level.
-- **SKIP**: API-only backend using Bearer token authentication with no cookies. Or SPA using `Authorization: Bearer` headers (not cookie-based auth). Stateless JWT in Authorization header eliminates CSRF risk.
+- **Not a Finding**: record a Pass with evidence for each check that ran clean, and a Skip with its reason only where the category has no surface in the project. The clean cases: API-only backend using Bearer token authentication with no cookies. Or SPA using `Authorization: Bearer` headers (not cookie-based auth). Stateless JWT in Authorization header eliminates CSRF risk.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

@@ -36,12 +36,10 @@ the attacker can write to. Say which, at file:line, or keep it at Medium.
 - No health check endpoint found in any server entry point (no `/health`, `/ready`, or equivalent)
 - No graceful shutdown handler — server does not listen for `SIGTERM` or `SIGINT`
 - Database connections with no reconnect logic and no connection pool (single connection, crash on disconnect)
-- No circuit breaker or retry pattern for external service calls (API, database, cache)
+- No circuit breaker or retry pattern for external service calls (API, database, cache). A database or cache client that pools its connections and replaces a dropped one satisfies this for that dependency; it is judged by the connection items in this list
 - No dead-letter queue configuration for async message processing
 - No backup configuration in IaC for production databases
 - Missing connection pool failover (single-host connection string with no fallback)
-
-#### Medium
 - Health endpoint returns 200 without actually checking downstream dependencies
 - Retry logic without exponential backoff (fixed delay or no delay)
 - No multi-AZ or multi-region configuration in IaC
@@ -68,9 +66,9 @@ the attacker can write to. Say which, at file:line, or keep it at Medium.
 - A note that platform-level resilience (Kubernetes probes, managed-DB automated backups) was checked and ruled in or out
 
 ### Confidence Scoring
-- **High**: the entry point or IaC file was read end-to-end and the control is definitively absent (no health route, no signal handler, production DB resource visibly lacking backup config), or the weak pattern is quoted directly.
-- **Medium**: the pattern is absent from the scanned files but resilience could live in platform configuration not in the repo (Kubernetes manifests elsewhere, managed-service defaults, external load balancer health checks).
-- **Low**: cannot determine whether the deployment target provides probes/backups/failover externally, or whether the app is actually production-deployed — tag `needs human verification`.
+- **High**: the weak pattern is quoted directly, or the control can only live in a file that was read end-to-end and it is absent there: a signal handler in the entry point; a health route in the entry point of a service whose deployment configuration is in the repository; or a backup, dead-letter or multi-AZ setting on a resource block the repository declares.
+- **Medium**: an in-application control (a health route, a retry) is absent from the code, the repository holds no deployment configuration for the service, and a platform layer kept elsewhere could supply a substitute (a probe in manifests held in another repository, an external load balancer health check).
+- **Low**: the resource the check is about is not declared in the repository (a database or queue the code reaches only through an environment variable), so its backup, dead-letter or failover configuration cannot be read; or it cannot be established that the application is deployed to production. Tag `needs human verification` and name the setting to confirm.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

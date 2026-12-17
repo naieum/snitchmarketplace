@@ -1,12 +1,14 @@
 ## CATEGORY 62: Prototype Pollution
 > Type: sink-pattern · Groups: web · CWE: CWE-1321
 
-**Data flow tracing required (SKILL.md Rule 7).** For every recursive merge / clone / assign-by-string-key sink this category surfaces (`_.merge`, `_.defaultsDeep`, `Object.assign(target, untrusted)`, dynamic `obj[key1][key2] = value` with user-controlled `key1`, JSON.parse output spread into existing objects), trace the source-object's path back. Static-object merges are Passes. Merges of `req.body` / parsed JSON / query strings without a key-name allow-list are findings. The classic shape: `mergeDeep(config, req.body)` where `req.body.__proto__.isAdmin = true` flips a global.
+**Data flow tracing required (SKILL.md Rule 7).** For every recursive merge / clone / assign-by-string-key sink this category surfaces (`_.merge`, `_.defaultsDeep`, `Object.assign(target, untrusted)`, dynamic `obj[key1][key2] = value` with user-controlled `key1`, JSON.parse output merged or assigned into existing objects), trace the source-object's path back. Static-object merges are Passes. Merges of `req.body` / parsed JSON / query strings without a key-name allow-list are findings, unless the installed version of the merge library itself refuses `__proto__`, `constructor` and `prototype` keys: quote the resolved version from the manifest or lockfile, then record a Pass for prototype pollution. The classic shape: `mergeDeep(config, req.body)` where `req.body.__proto__.isAdmin = true` flips a global.
 
 ### Detection
 - Object merge / deep-merge utilities: `lodash.merge`, `lodash.defaultsDeep`, `lodash.set`, `deepmerge`, `object-assign-deep`, custom recursive merge functions
+- `Object.assign(target, untrusted)` copies own enumerable properties one level deep by assignment. With parsed JSON a `__proto__` key changes the prototype of `target` only; it does not reach `Object.prototype`. Report it when a later check reads an inherited property of that one object (`target.isAdmin`), and say that the shared prototype is not polluted
+- Object spread (`{ ...current, ...untrusted }`) is not a sink of this category. Spread defines properties instead of assigning them, so a `__proto__` key in parsed JSON becomes an ordinary own property and no prototype changes. Copying request fields onto a record this way is a mass-assignment question (Category 28 or 30), and it neither raises this category's Quick tier nor makes a Finding here. A later recursive merge of the spread result is a sink at the merge
 - Libraries known-vulnerable in older versions: `minimist` <1.2.6, `yargs-parser` <15.0.1, `lodash` <4.17.21, `set-value`, `mixin-deep`
-- `JSON.parse` followed by spread into config or merge into existing object
+- `JSON.parse` output passed to a recursive merge, `Object.assign` or a set-by-path call on an existing object
 - Query-string parsers that build nested objects from user input (`qs`, `express` body parser with `extended: true`)
 - Direct bracket assignment from user-controlled keys: `obj[userKey] = userValue`
 
@@ -40,6 +42,26 @@
 - Source classification: untrusted user input (finding) vs. static or server-built object (Pass)
 - Where available, the downstream gadget the polluted prototype flips (auth flag, template behavior, query object)
 
+### Severity
+
+Use the first row that the quoted evidence meets. These tiers are final: do not apply the
+adjustments in `references/standards-table.md` on top of them. In particular, do not lower a tier
+because the caller must be signed in: a polluted shared prototype affects every request the
+process serves.
+
+| Evidence | Severity |
+|---|---|
+| Request-controlled keys reach the shared prototype, and a quoted gadget turns the polluted property into code execution (a child-process option, a template engine option), or the route needs no authentication and a quoted gadget turns it into an authorization bypass | **Critical** |
+| Request-controlled keys reach the shared prototype through a recursive merge, a set-by-path call, a two-level dynamic key assignment or a library version that does not refuse the prototype keys. Any other gadget, or none quoted | **High** |
+| A partial guard that rejects some of `__proto__`, `constructor` and `prototype` and lets another through to the shared prototype | **High**. Name the keys it misses |
+| A one-level `Object.assign` of parsed JSON that changes the prototype of one object only, where a later check reads an inherited property of that object | **Medium** |
+| The Low-confidence case: a heuristic match, or a key source that cannot be traced | **High**, Low confidence, `needs human verification` |
+
+- The gadget is Evidence inside the Finding. It is not a second Finding, and a missing gadget
+  does not lower the tier below High.
+- A known-vulnerable library version with no traced request input is Category 27's Finding, not
+  a row here.
+
 ### Confidence Scoring
 - **High**: complete trace of user-controlled keys into a recursive merge or set-by-path on a plain `{}` target with no proto-key rejection.
 - **Medium**: the merge/assign sink is reachable but the key source is only partially traced, or a partial guard is present.
@@ -54,4 +76,3 @@
 ### Reference
 - CWE-1321: Improperly Controlled Modification of Object Prototype Attributes
 - OWASP Top 10:2025 — A05 Injection
-- CVSS 4.0: typically High (AV:N, AC:L, impact varies by gadget available)

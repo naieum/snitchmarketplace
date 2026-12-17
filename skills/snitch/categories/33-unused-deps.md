@@ -26,7 +26,7 @@ If zero hits are found in source files (excluding `node_modules/`), the package 
 
 ### What to Search For
 - **Unused dependencies**: manifest entries whose package name is never imported/required/`use`d anywhere in the source tree
-- **Dead files**: source files with zero inbound imports and not in the entry-point set (treat tests as entry points — a file imported only by a test isn't "dead")
+- **Dead files**: source files with zero inbound imports and not in the entry-point set (treat tests as entry points — a file imported only by a test isn't "dead"). Establish the entry-point set first. Where it cannot be established (the manifest declares no `main`, `bin` or `exports`, no framework convention applies, and no file in scope imports another), record a Skip for the dead-file check with that reason. A file is never reported dead only because nothing in a partial tree imports it
 - **Dead exports**: top-level exported functions/classes/consts whose names appear nowhere else in the codebase (framework-convention exports excepted — see NOT Vulnerable)
 - **Vendored copies** of upstream packages in `vendor/` or `third_party/` no longer referenced by the build system
 - Build/dev tools listed under `dependencies` instead of `devDependencies`: `eslint`, `prettier`, `typescript`, `jest`, `vitest`, `webpack`, `vite`, `esbuild`, `@types/*`, linting configs, test frameworks, build plugins
@@ -60,6 +60,32 @@ If zero hits are found in source files (excluding `node_modules/`), the package 
 - Config files and npm scripts checked and confirmed absent (`tailwind.config.*`, `next.config.*`, `jest.config.*`, `vite.config.*`, the `scripts` block, `node -r` preloads)
 - For dead files/exports: proof of zero inbound imports plus confirmation the file is not in the entry-point set or covered by a framework convention
 - The impact link: why this entry is attack surface — known CVEs (Category 27), install hooks that still run (Category 66), or unaudited sensitive logic shipping in a dead file
+
+### Severity
+
+Each row is decided by what the files show. Use the first row that matches.
+
+| Condition | Severity |
+|---|---|
+| An unused production dependency whose lockfile entry carries `hasInstallScript: true`, or whose own manifest in `node_modules/` declares an install-lifecycle script | Medium |
+| A dead file that still registers a route, a handler, a scheduled job or a message consumer the running application loads | Medium |
+| Any other unused production dependency | Low |
+| A build or test tool listed under production `dependencies` | Low |
+| Any other dead file or dead export for which the attacker's gain is named | Low |
+| A vendored copy no build file references | Low |
+
+A known advisory or a deprecation on an unused package does not change the row here. It is a
+separate Finding under Category 27 when that category is selected, with its own severity, and the
+two are not merged: the rule IDs differ.
+
+### Identity
+
+- **Rule IDs.** `unused-deps.unused-dependency`, `unused-deps.dev-tool-in-production`,
+  `unused-deps.dead-file`, `unused-deps.dead-export`, `unused-deps.unreferenced-vendored-copy`.
+- **Anchor.** A dependency Finding is anchored at the manifest entry that declares the package
+  (`package.json::dependencies.left-pad`), one Finding per package. The lockfile entry is
+  Evidence. A dead file is anchored at `path::<module>`, a dead export at `path::exportName`, a
+  vendored copy at its directory path with `<module>`.
 
 ### Confidence Scoring
 - **High**: zero references after searching source files, config files, and npm scripts; no dynamic-import patterns or monorepo cross-package imports in play. Also High: a dev tool unambiguously listed under `dependencies`.

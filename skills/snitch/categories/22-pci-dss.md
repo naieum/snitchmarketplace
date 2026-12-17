@@ -89,7 +89,14 @@ cleartext PAN, or SAD, regardless of what else sits beside it.
 | SAD stored *before* authorization completes, unencrypted | **3.3.2** | High |
 | PAN stored in cleartext anywhere | **3.5.1** | Critical |
 | PAN rendered unreadable by an **unkeyed** hash | **3.5.1.1** | High |
+| PAN in a URL path, a query string or a redirect `Location` | **3.5.1** | High |
+| SAD, or an unmasked PAN, returned in a response body | **3.3.1.x** for SAD, **3.4.1** for PAN | High |
 | Full PAN displayed beyond BIN + last four | **3.4.1** | Medium |
+
+Each row is a separate rule. One handler that stores the verification code, logs the PAN and
+stores an unkeyed PAN hash has three Findings at one anchor, one per row, because each cites a
+different requirement and has its own fix. Count a PAN in a URL per route: two routes that each put
+a PAN in a URL are two Findings.
 
 **3.3.1 is not eligible for the customized approach** — there is no compensating-control path for
 storing SAD after authorization. Say so in the finding; it removes an argument before it starts.
@@ -129,16 +136,25 @@ procedure names payment application logs explicitly. Beyond the obvious database
 | Cipher suite without forward secrecy, or with CBC + SHA-1 MACs | **4.2.1** (see Appendix G) | Medium |
 | PAN sent by email, SMS, or chat | **4.2.2** | High |
 
-Drop one level where TLS is plausibly terminated upstream and this repo's config is not the live one.
+Drop one level only when the repository or the request context shows another TLS terminator in
+front of this configuration (a CDN, load balancer or platform configuration that owns the public
+listener). A comment that says so is not evidence. With no such evidence, keep the tier.
+
+The protocol list and the cipher list are two rules, one per row. On one server or listener they
+are two Findings at that anchor, with the directive name (`ssl_protocols`, `ssl_ciphers`) as the
+instance.
 
 **PAN in a URL is a Requirement 3 finding, not a Requirement 4 one.** This is the single easiest
 mistake to make here. 4.2.1 requires *"strong cryptography and security protocols … to safeguard PAN
 during transmission over open, public networks"* — and over HTTPS that control **is present**. The
 PAN is encrypted on the wire. The violation is **3.5.1**, because a URL is stored in places TLS never
 reaches: web-server and proxy access logs, browser history and the address bar, the `Referer` sent to
-every third-party script on the page, CDN and WAF logs, APM traces. Cite 3.5.1 primary, 4.2.1
-secondary, and 4.2.2 only if the code actually mails or texts the value. A finding that cites 4.2.1
-for an HTTPS URL gets rejected, because the control it names is right there.
+every third-party script on the page, CDN and WAF logs, APM traces. Cite 3.5.1 as the requirement.
+Add 3.4.1 as secondary when the full PAN shows in the address bar. Do not list 4.2.1 on the
+Finding when the URL is served over HTTPS, not even as a secondary citation: say in the text that
+the 4.2.1 control is present. Cite 4.2.2 only if the code actually mails or texts the value. A
+finding that cites 4.2.1 for an HTTPS URL gets rejected, because the control it names is right
+there.
 
 **Cipher strings need real predicates.** "Weak cipher configuration" is not actionable. `HIGH:!aNULL:!MD5`
 looks strong and is not: with `TLSv1` enabled it yields CBC suites with SHA-1 MACs and static-RSA key
@@ -212,13 +228,29 @@ as a Pass with the justification named, not as a violation. **This exception is 
 to a processor's own versionless SDK URL with a written justification in the inventory, and to
 nothing else. It is not a general licence to accept a CSP in place of a digest.
 
+**Counting and rule IDs on a payment page.** Anchor these Findings on the page (the template or
+HTML file; `<module>` when the markup has no named construct).
+
+- `pci-dss.payment-page-scripts-unmanaged` — one Finding **per third-party script**. Scripts from
+  different origins are separate items in the inventory 6.4.3 asks for, and each is removed or
+  pinned on its own. They are siblings at the page anchor. The instance is the host name in the
+  script's `src`. Each Finding names which of authorization, integrity and inventory is missing
+  for that script.
+- `pci-dss.first-party-script-no-integrity` — one Finding per first-party script with no
+  integrity assurance. The instance is the `src` path when the page has more than one.
+- `pci-dss.no-script-inventory` — report a missing inventory as its own Finding only when no
+  script Finding on that page already states it, which is the case where every script has
+  integrity assurance and only the inventory is absent. Otherwise the missing inventory is part
+  of the Evidence of each script Finding and is not counted again.
+- `pci-dss.no-tamper-detection` — one Finding per payment page (11.6.1).
+
 ### Severity for the payment-page requirements
 
 | Condition | Requirement | Severity |
 |---|---|---|
 | Third-party script — analytics, tag manager, chat, session replay — on a payment page, no integrity, no inventory | **6.4.3** | High |
 | First-party script on a payment page with no integrity assurance | **6.4.3** | Medium |
-| No script inventory anywhere for a page that loads external scripts | **6.4.3** | Medium |
+| No script inventory anywhere for a page whose scripts all have integrity assurance | **6.4.3** | Medium |
 | No tamper-detection mechanism and no working CSP reporting on a payment page | **11.6.1** | Medium |
 | Any of the above where the page could not be confirmed to be a payment page | either | Low, `needs human verification` |
 
@@ -236,16 +268,20 @@ nothing else. It is not a general licence to accept a CSP in place of a digest.
 - Unpinned, un-inventoried third-party scripts on a payment page (**6.4.3**)
 - No tamper-detection mechanism or CSP reporting on a payment page (**11.6.1**)
 - Encryption keys hardcoded in source or config, or stored beside the data they protect (**3.6.1.2**)
-- **SAD or cleartext PAN reaching a response body** — a handler that renders a whole payment record
-  into a template, JSON response, or admin view without selecting fields. `res.render('receipt', { payment })`
-  ships whatever columns exist, including a stored `securityCode`. Cite **3.3.1.x** for SAD or
-  **3.4.1** for unmasked PAN, and note that the storage finding and the disclosure finding are
-  separate: fixing the query does not unstore the data
+- **SAD or cleartext PAN reaching a response body** — a handler that returns a whole payment record
+  without selecting fields. `res.json({ payment })` ships whatever columns exist, including a
+  stored `securityCode`. Cite **3.3.1.x** for SAD or **3.4.1** for unmasked PAN, and note that the
+  storage finding and the disclosure finding are separate: fixing the query does not unstore the
+  data. When the record is passed to a server-rendered template
+  (`res.render('receipt', { payment })`), the template decides what reaches the response: read it,
+  and report at High confidence only when it prints the field or serializes the whole record into
+  the page. When the template is not in scope, report at Low confidence with
+  `needs human verification` and name the template to open
 - Card fields posted to the merchant's own origin when a hosted-field option exists. **This is a
   scoping observation, not a Requirement 3 or 4 violation** — it widens the CDE and changes SAQ
-  eligibility (**12.5.2**, scope confirmation). Report it as context attached to the findings it
-  causes, or as its own Low-severity item tagged `needs human verification`; do not invent a
-  requirement number for it
+  eligibility (**12.5.2**, scope confirmation). Report it as context attached to the Findings it
+  causes. File it as its own Low-severity item tagged `needs human verification` only when it
+  causes no other Finding in the scan. Do not invent a requirement number for it
 
 ### NOT Vulnerable
 - Processor tokens: `pm_*`, `tok_*`, `cus_*`, Braintree nonces, Square source IDs
@@ -285,6 +321,23 @@ nothing else. It is not a general licence to accept a CSP in place of a digest.
 - Reachability: a production payment path, not tests or fixtures
 - Repository visibility and whether TLS is terminated in scope
 
+### Severity
+
+The tier of a Finding is the row it meets in one of this file's three tables: "Requirement 3 —
+stored account data", "Requirement 4 — transmission" and "Severity for the payment-page
+requirements". Those tiers are final: do not apply the adjustments in
+`references/standards-table.md` on top of them. The one adjustment allowed is the drop of one
+level that the Requirement 4 table gives for an evidenced TLS terminator in front. The rows below
+give the tier of the items those tables do not name.
+
+| Evidence | Requirement | Severity |
+|---|---|---|
+| Cleartext PAN in a log, a telemetry payload, a queue, a cache or a client-side store | **3.5.1** | Critical: the "stored anywhere" row |
+| An unkeyed PAN hash stored beside a truncation of the same PAN | **3.5.1.1** | High: the unkeyed-hash row. The truncation is Evidence, not a second Finding |
+| A key that encrypts account data, hardcoded in source or configuration or stored beside the ciphertext | **3.6.1.2** | High |
+| Full PAN rendered into a page, a receipt or a PDF | **3.4.1** | Medium: the display row. A PAN in an email or SMS body is the 4.2.2 row, High |
+| Card fields posted to the merchant's own origin, filed on its own because it causes no other Finding | **12.5.2** | Low, `needs human verification` |
+
 ### Confidence Scoring
 - **High**: PAN or SAD verifiably persisted or logged in production code; an explicit weak TLS version
   in live configuration; an un-inventoried third-party script on a page carrying card inputs
@@ -293,6 +346,12 @@ nothing else. It is not a general licence to accept a CSP in place of a digest.
   negotiated protocol
 - **Low**: cannot distinguish raw card data from tokenized references or test data; cannot determine
   whether a page is a payment page — tag `needs human verification`
+- **11.6.1.** A Finding that no change- and tamper-detection mechanism exists is Low confidence
+  with `needs human verification`, unless the repository or the request context states that no
+  external monitoring service is used. Such a mechanism commonly runs outside the repository, and
+  a scan cannot rule one out. The Finding still states what the repository does show: which
+  response headers are set, and that no CSP reporting directive is delivered in a response header.
+  The severity stays Medium
 
 ### Files to Check
 - `**/payment*`, `**/checkout*`, `**/billing*`, `**/charge*`, `**/refund*` — any extension, not just

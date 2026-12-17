@@ -28,7 +28,7 @@
 - File TOCTOU: `os.path.exists()` followed by `open()` without atomic operations
 - `check_balance(); debit()` pattern without `@transaction.atomic` in Django
 
-**Cross-request state contamination (a confidentiality bug, not a locking bug):**
+**Cross-request state contamination (a confidentiality bug, not a locking bug):** Classify these Findings as CWE-488 (exposure of data element to wrong session), with CWE-362 as the secondary classification when a timing window is part of the evidence.
 Module-level mutable state in a long-lived server process is shared by every concurrent request in
 that process. When a handler writes a *per-user* value into it, the next request can read someone
 else's data — no lock fixes that, because the state should not have been shared in the first place.
@@ -45,6 +45,24 @@ The finding is the scope, not the missing mutex.
   caller (a compiled regex, a config constant, a connection pool)
 - Severity: **High** when the leaked value is user data, a session, or a tenant identifier — that is
   cross-tenant disclosure reachable by ordinary concurrent traffic, not a rare interleaving
+- Confidence follows what separates the per-request write from a read of the value. **High** when a
+  read in scope, direct or through a helper or a method of the singleton, runs after an `await`, a
+  callback or a timer that follows the write: another request's write can land in between. Quote
+  that read and the suspension point. **Low** with `needs human verification` when every read in
+  scope runs in the same synchronous run as the write (a middleware that assigns and then calls
+  `next()`, a handler that reads before its first `await`): no request can observe another's value
+  through the code in scope, the state is still shared, and one added `await` or one caller outside
+  the scope makes it leak. Severity stays High in both cases
+- Identity: rule ID `race-conditions.cross-request-state` for every shape in this list. One Finding
+  per shared binding. The anchor is the binding, in the file that holds the per-request write, under
+  the name it has in that file: `routes/tenant.ts::currentTenantId` for a variable declared there,
+  `routes/tenant.ts::reportClient` for a singleton that file imports and reconfigures, even though
+  another file declares it. When several files write the same binding, use the file that declares
+  it. The declaration, the write and the read are Evidence
+- Whether a callback runs synchronously inside the call that schedules it (a framework's `next()`,
+  an event emitter) decides the Low tier above. Establish it from the installed framework version
+  or its documentation and quote what was read. When it cannot be established, use the Low tier
+  with `needs human verification` and name it as the fact to confirm
 
 **Go:**
 - Goroutines accessing shared variables without `sync.Mutex`, `sync.RWMutex`, or channels
@@ -107,7 +125,7 @@ The finding is the scope, not the missing mutex.
 6. Could this code be called concurrently by multiple users or workers?
 
 ### Evidence Chain
-Before reporting, verify ALL of these:
+These are separate checks. Before reporting a Finding, verify each item that applies to it:
 1. [ ] Identified a check-then-act pattern where the check and action are not atomic
 2. [ ] Confirmed the operation involves shared state that can be accessed concurrently (multiple requests, threads, goroutines)
 3. [ ] Verified no transaction wrapping with appropriate isolation level or row-level locks
@@ -115,11 +133,48 @@ Before reporting, verify ALL of these:
 5. [ ] Confirmed no database unique constraints that would prevent duplicate inserts in race windows
 6. [ ] Verified no optimistic locking (version columns) that would catch concurrent modifications
 
+For cross-request state contamination this checklist does not apply. Show instead: the shared
+binding at file:line, the per-request write at file:line, a read of the value at file:line, and
+whether a suspension point lies between that write and that read.
+
+### Severity
+
+Rate the Finding by what two overlapping requests gain or break, read from the quoted check and
+the quoted write, and not by which lock or transaction is missing. Use the first row that the
+quoted evidence meets. These tiers are final: do not apply the adjustments in
+`references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| Cross-request state contamination where the shared value is user data, a session, a credential or a tenant identifier (the subsection above) | **High** |
+| A check and a separate write on a value that is spent: a balance or credit, stock, a quota, or a single-use entitlement such as a coupon, a voucher or a gift code. Two requests that both pass the check both spend, so the caller gets more than the check allows | **High** |
+| A check and a separate write that decide who holds a unique thing (an email address, a handle, a seat, a booking slot, a file name another user owns), with no unique constraint or lock behind the write, so two callers both get it or one overwrites the other | **Medium** |
+| A file checked and then opened by path in a directory that another local user or another tenant can write, so the path can be swapped between the two calls | **Medium** |
+| Unsynchronized shared memory whose quoted failure stops the process for every caller (concurrent writes to a Go map) | **Medium** |
+| A read-modify-write that can lose an update to a value nobody gains from: a view counter, a last-seen time, a status flag that the next write corrects | **Low** |
+| Unsynchronized shared memory whose effect is a wrong in-memory value for the same caller, with no crash and no other caller's data | **Low** |
+
+- **Money and entitlements are rated by the row, not by the amount.** The second row applies
+  whether the value is a balance or a single coupon.
+- **A one-time credential is not this table.** A sign-in code, backup code, reset token or sign-in
+  link consumed in two steps belongs to Category 4, which has its own tiers.
+- **A rate limit, a small window or "it would need precise timing" does not lower the tier.**
+  They lower confidence, as Confidence Scoring says. An idempotent write is a Pass, not a lower
+  tier.
+- **Signed-in callers.** The rows already assume an ordinary signed-in caller; being signed in
+  does not lower them. A check-then-act that only an administrator's own requests can reach is
+  one tier lower.
+- A Low-confidence Finding keeps the tier of its row.
+- **Counting.** One Finding per check-then-act pair, anchored at the function or route that holds
+  the write (`race-conditions.check-then-act`). The check and the write are its two quoted halves
+  and are not two Findings. The same unguarded pair in two handlers is two Findings.
+
 ### Confidence Scoring
 - **HIGH**: Financial transaction (payment, balance debit, inventory deduction) uses separate SELECT-then-UPDATE queries without `FOR UPDATE`, transaction wrapping, or optimistic locking. Or shared mutable state accessed from multiple concurrent threads/goroutines without synchronization.
 - **MEDIUM**: Check-then-act pattern exists but the operation is not financial (e.g., duplicate user registration). Or Redis `GET`-then-`SET` used instead of atomic operations but the data is not highly sensitive.
 - **LOW**: Code has a potential race condition but the endpoint is rate-limited or the operation is idempotent. Or the pattern looks racy but is single-threaded in practice (Node.js event loop with no concurrent await).
-- **SKIP**: All state-modifying operations use atomic database updates, proper transactions with row locks, or optimistic locking with version columns. Read-only operations have no race condition risk.
+- Cross-request state contamination uses its own two tiers, stated in that subsection above.
+- **Not a Finding**: record a Pass with evidence for each check that ran clean, and a Skip with its reason only where the category has no surface in the project. The clean cases: All state-modifying operations use atomic database updates, proper transactions with row locks, or optimistic locking with version columns. Read-only operations have no race condition risk.
 
 ### Files to Check
 - Also search relevant source across present ecosystems: `**/*.{py,go,rb,java,kt,php,cs,rs}` and their service/config/template directories; verify by content when filenames differ.

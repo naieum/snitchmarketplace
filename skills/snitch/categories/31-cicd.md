@@ -204,6 +204,9 @@ and keep the finding at Low rather than asserting the scope is unused.
   when it is inferred
 - API key or token as a plain literal in workflow YAML
 - `permissions: write-all`, or write scopes no step in the job uses
+- No `permissions:` key at workflow level and none on the job — the token takes a default the code
+  does not state. Medium severity at Medium confidence: name the repository or organization setting
+  that decides it. Not High, and not Low
 - `uses: actions/checkout@main` / `@v4` — mutable ref; a branch moves and a tag can be re-pointed.
   First-party publishers are not exempt, they are only lower likelihood
 - A self-hosted runner in a workflow an outside contributor can reach — by fork checkout *or* by
@@ -229,9 +232,11 @@ and keep the finding at Low rather than asserting the scope is unused.
 - A role ARN, account ID, region, or registry hostname in plain text — identifiers, not credentials
 
 ### Context Check
-1. Is the repository public or private? If it cannot be determined from the code, **assume public,
-   state the assumption in the finding, and tag `needs human verification`** — assuming private
-   silently downgrades every privileged-trigger finding to nothing.
+1. Is the repository public or private? If it cannot be determined from the code, **assume public
+   and state the assumption in the finding** — assuming private silently downgrades every
+   privileged-trigger finding to nothing. The assumption alone does not lower confidence and does
+   not add `needs human verification`: the defect is in the workflow file either way, and visibility
+   changes only who can reach it. Confidence follows what the file shows.
 2. For each `${{ }}`: does it land inside a `run:` string, in `env:`, or in a `with:` input?
 3. Does any trigger grant base-repo privileges on attacker-initiated input, and does the checkout
    carry an **explicit** `ref:` selecting an attacker-controlled revision? A bare checkout does not.
@@ -279,10 +284,13 @@ The category-level `CWE-250` in `_index.md` is the default. Tag each finding wit
   untrusted-code job where the execution step is inferred rather than shown; plaintext credential in
   YAML; a self-hosted runner reachable by an outside contributor where no injection or untrusted
   checkout is present (the exposure is the runner's persistence, not a demonstrated execution path).
-- **Medium** — mutable action ref; missing `permissions:` key; workflow-level scoping that
-  over-grants across jobs.
-- **Low** — anything whose disposition turns on repo visibility, runner ownership, or org policy that
-  the code does not state. Tag `needs human verification`.
+- **Medium** — a tag-pinned action from a first-party or established publisher (the publisher table
+  below decides every mutable ref, and its other rows are High); missing `permissions:` key;
+  workflow-level scoping that over-grants across jobs.
+- **Low** — anything whose disposition turns on runner ownership or on org policy that the code does
+  not state: an ambiguous runner label, a write scope whose consumer is an action you cannot open.
+  Tag `needs human verification`. Two cases are not on this rung: unknown repository visibility
+  (Context Check 1) and a missing `permissions:` key (Medium, above).
 
 **Mutable action refs, by publisher.** The severity is about who can move the ref and how likely
 they are to be compromised, not about the syntax:
@@ -292,19 +300,52 @@ they are to be compromised, not about the syntax:
 | GitHub first-party (`actions/*`, `github/*`) | `actions/checkout@v4` | Medium |
 | Established vendor with a security track record (`docker/*`, `aws-actions/*`, `google-github-actions/*`) | `docker/login-action@v3` | Medium |
 | Any other publisher — individual maintainers, small orgs, anything you cannot vouch for | `someone/deploy-action@main` | **High** — an account takeover on that repo executes in your pipeline on the next run |
-| A branch ref rather than a tag, any publisher | `@main`, `@master` | one step up from the row above — no release process gates what runs |
+| A branch ref rather than a tag, any publisher | `@main`, `@master` | **High** — one step up for the first two rows, because no release process gates what runs; the third row is already High and stays there |
+
+Read the table by publisher first, then by ref type: `actions/checkout@v4` is Medium,
+`actions/checkout@main` is High, `someone/deploy-action@v2` is High.
+
+**A self-hosted runner beside an injection or an untrusted checkout is not a second Finding.** When
+the same job already carries an expression-injection, environment-file or privileged-trigger-chain
+Finding, name the runner in that Finding's Evidence and Risk: it is what the injected code lands
+on, and it sets the blast radius. Report `cicd.self-hosted-runner` on its own only for a job an
+outside contributor can reach that has no such Finding, which is the High rung above.
 
 Do not sum the chain's links into a total. One Critical for the chain, and the amplifier
 (`write-all`) reported separately as High with a note that it widens the chain's impact.
+
+### Identity
+
+- **Rule IDs.** `cicd.expression-injection` (a `${{ }}` inside a `run:` string, including one that
+  is also written to an environment file on the same line), `cicd.env-file-injection` (an untrusted
+  value written to `$GITHUB_ENV`, `$GITHUB_OUTPUT` or `$GITHUB_PATH` without being interpolated),
+  `cicd.privileged-trigger-chain`, `cicd.secrets-in-untrusted-job` (the standalone CWE-522 case),
+  `cicd.plaintext-secret`, `cicd.permissions-write-all`, `cicd.unused-write-scope`,
+  `cicd.missing-permissions`, `cicd.mutable-action-ref`, `cicd.self-hosted-runner`.
+- **Anchor.** A Finding about a step, a `uses:` line, a `runs-on:` value or a job-level key is
+  anchored at its job: `.github/workflows/ci.yml::jobs.check`. A Finding about the workflow-level
+  `permissions:` key, present or absent, is anchored at `.github/workflows/ci.yml::permissions`.
+  The workflow path is relative to the target root and keeps its extension.
+- **Count.** Count by anchor and rule ID.
+  - The privileged-trigger chain is one Finding per job, whatever the number of links.
+  - An expression injection and a privileged-trigger chain in the same job are two Findings: the
+    rule IDs differ and each is exploitable without the other. Two injected expressions in one job
+    are siblings, with the tainted context path as the `instance`.
+  - A mutable action ref is one Finding per job. The same action unpinned in two jobs or two
+    workflow files is two Findings. Two different actions unpinned in one job are siblings, with
+    the action name (`actions/checkout`) as the `instance`, and each takes its own row of the
+    publisher table.
+  - A missing `permissions:` key is one Finding per workflow file, not one per job.
 
 ### Confidence Scoring
 - **High**: `${{ }}` textually inside a `run:` string; the four-link chain visible in one file;
   plaintext secret; `write-all` written explicitly
 - **Medium**: pattern present, exploitability partial — missing `permissions:` key (depends on
-  org/repo defaults created before Feb 2023), branch-pinned first-party action, execution step
-  inferred rather than shown
-- **Low**: repo visibility, runner ownership, or org policy undeterminable from the code — tag
-  `needs human verification`
+  org/repo defaults created before Feb 2023), a tag-pinned or branch-pinned action from any
+  publisher, execution step inferred rather than shown
+- **Low**: runner ownership or org policy undeterminable from the code — tag
+  `needs human verification`. Unknown repository visibility does not lower confidence (Context
+  Check 1), and a missing `permissions:` key stays Medium
 
 ### Files to Check
 - `.github/workflows/*.{yml,yaml}`

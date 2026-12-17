@@ -17,7 +17,7 @@
 - Privileged container flags in docker-compose (`privileged: true`)
 - Insecure or outdated base images. A base image on an end-of-life runtime line (`FROM node:<eol major>`, `FROM php:<eol minor>`) is a runtime finding: route the line's status to Category 27 (runtime version), which reads the live release schedule; this category keeps the pinning and reproducibility side
 - A pinned major tag rebuilt from a cached base image: without `docker pull` or `docker build --pull` in the build step, a rebuild keeps whatever patch release was pulled last, so "we rebuild on every deploy" does not by itself pick up a runtime security release
-- Package-manager cache handling, **per manager — the flags are not interchangeable. Match the manager to the base image's distro before rating; `apk` in a Debian image is a build break, not a finding**:
+- Package-manager cache handling, **per manager — the flags are not interchangeable. Match the manager to the base image's distro before rating; `apk` in a Debian image is a build break, not a finding**. Note the break; it does not make the image a build target that is not shipped (`references/coverage-accounting.md`), so the other Findings in that Dockerfile keep their tiers when the deployment says the image ships:
   - `apk add` without `--no-cache` (Alpine)
   - `apt-get` split across separate `RUN` instructions, or without `rm -rf /var/lib/apt/lists/*` (Debian/Ubuntu). **`apt-get` has no `--no-cache` flag** — passing one is a build error, so never recommend it
 - Using `ADD` instead of `COPY` for local files (ADD auto-extracts archives)
@@ -36,7 +36,7 @@ nowhere.
 - `COPY . .` without `.dockerignore` — copies `.env`, `.git`, `node_modules` into image
 - **`/var/run/docker.sock` bind-mounted into a container** — write access to the daemon socket is root-equivalent on the host: anything in the container can launch a new container mounting `/` and read or modify any host file. As severe as `privileged: true` and entirely independent of it; both frequently appear together
 - **Remote installer piped to a shell at build time** — `RUN curl … | sh`, `wget … | sh`. No pinned version, no checksum, no signature, executing as root, and whatever that host serves on the day of the rebuild becomes part of the image (CWE-494)
-- **Runtime posture in compose** — absent `cap_drop: [ALL]`, `read_only: true`, `security_opt: [no-new-privileges:true]`, a non-root `user:`, and resource limits. The build can be flawless and the runtime still unconstrained
+- **Runtime posture in compose** — absent `cap_drop: [ALL]`, `read_only: true`, `security_opt: [no-new-privileges:true]`, a non-root `user:`, and resource limits. The build can be flawless and the runtime still unconstrained. One **Low** Finding per service, anchored at the service, that lists every absent key; do not file one per key. A non-root `USER` in the final stage of the image the service builds satisfies the `user:` item
 - `privileged: true` in docker-compose — container has full host kernel access
 - Production stage includes `devDependencies` or test frameworks
 - `apk add` without `--no-cache` — the fetched index is committed into the image layer. The concern is **image size and layer hygiene**, not that a cache contains vulnerable packages; a cache does not introduce them. (Stock `alpine` ships no index at all, so the first `apk add` fetches a fresh one regardless.)
@@ -50,6 +50,7 @@ nowhere.
 - Health check defined with `HEALTHCHECK CMD`
 - Build args used only for non-sensitive values (e.g., `ARG NODE_ENV=production`)
 - `EXPOSE` of any port, whatever the number — inert metadata. Also a Pass: a `ports:` mapping bound to `127.0.0.1`
+- A compose service that sets `cap_drop: [ALL]`, `read_only: true`, `security_opt: [no-new-privileges:true]` and a memory or process limit, and runs as a non-root user by its own `user:` key or by the image's final-stage `USER`
 
 ### Context Check
 1. Is there a `USER` directive after the package installation steps?
@@ -58,6 +59,7 @@ nowhere.
 4. Are secrets passed via build args or baked into `ENV` directives?
 5. Is this a multi-stage build? Does the production stage include only necessary files?
 6. Are health checks defined for production containers?
+7. For each compose service: which of the runtime-posture keys are set, and does the image or the service set a non-root user?
 
 ### Evidence Chain
 A finding's Evidence block must show:
@@ -66,6 +68,44 @@ A finding's Evidence block must show:
 - The reachability/impact link: this Dockerfile or compose file is actually built and deployed (referenced in CI workflows, compose services, or deployment configs), not an abandoned variant
 - The absent mitigation checked for (no `USER` in final stage, no `.dockerignore` entry excluding `.env`/`.git`, no secret-mount alternative such as BuildKit `--mount=type=secret`)
 - For secret-in-layer findings: why the value is sensitive (credential pattern such as `sk_live_...`, password, token) rather than a benign build arg
+
+### Severity
+
+Every check here except a published port needs a foothold first: code already running in the
+container, pull access to the image, or control of a host the build fetches from. For that reason
+one row only is Critical. Use the first row that the quoted evidence meets. These tiers are final:
+do not apply the adjustments in `references/standards-table.md` on top of them.
+
+| Evidence | Severity |
+|---|---|
+| A service that is a datastore or an admin interface by its image or command is published to every interface (`ports:` with no host address or with `0.0.0.0`, a `-p` run argument, or `network_mode: host`), and the same service definition switches its authentication off (for example `POSTGRES_HOST_AUTH_METHOD: trust`) | **Critical** |
+| The same publication with authentication not switched off in the file | **High** |
+| `privileged: true` on a service or run command | **High** |
+| `/var/run/docker.sock` bind-mounted into a container | **High** |
+| A credential value in `ARG` or `ENV` in the final stage | **High** |
+| A remote installer piped to a shell in the final stage | **High** |
+| No `USER` directive in the final stage, so the process runs as root | **Medium** |
+| A `latest` or untagged base image for the final stage | **Medium** |
+| `COPY . .` with no `.dockerignore`, or with one that does not exclude them, and a `.env` file, a key file or a `.git` directory is shown in the build context | **Medium** |
+| The same `COPY . .` with no such file shown in the build context | **Low** |
+| Runtime posture keys absent on a compose service | **Low**, one Finding per service |
+| `devDependencies` or test frameworks in the production stage | **Low** |
+| `apt-get update` and `apt-get install` in separate `RUN` instructions; `ADD` for a local file; a pinned major tag rebuilt without `--pull` | **Low** |
+| `apk add` without `--no-cache` | **Informational** |
+| No `HEALTHCHECK` | Not a Finding. A note at most |
+
+- **A non-final stage.** A credential or a piped installer that the Evidence Chain confines to a
+  stage the final image does not copy from is one tier below its row. A root user or a broad
+  `COPY . .` in such a stage is a Pass.
+- **The host's network position is not part of the tier.** A compose file cannot show it. A port
+  published to every interface is rated by the rows above whether or not the repository shows the
+  host is public.
+- **Port number only.** When the port number is the only evidence that a datastore or admin
+  interface is behind a published port, keep the row's tier and lower the confidence one level.
+- **Several rows on one service.** `privileged: true`, a socket mount and a published datastore
+  port on one service are separate Findings at the service's anchor, each with its own tier: each
+  can be exploited and fixed without the others. The runtime-posture Finding for the same service
+  is separate from all three and stays Low.
 
 ### Confidence Scoring
 - **HIGH**: Unambiguous directive in a production-built image — a real secret baked into `ARG`/`ENV`, `privileged: true` on a deployed service, no `USER` directive anywhere in the final stage, or `COPY . .` with no `.dockerignore` in a repo containing `.env`/`.git`.

@@ -20,13 +20,16 @@ keep the two separate).
 
 ```
 .snitch/scans/<scan-id>/
-  manifest.jsonl      # one row: scan-id, mode, target, started-at, categories, status
+  manifest.jsonl      # one row: scan-id, mode, target, revision, started-at, categories, exclusions, status
   surfaces.jsonl      # one row per in-scope surface: its disposition (see coverage-accounting)
-  findings/<fingerprint>/ledger.jsonl   # receipts for one candidate, keyed by finding identity
+  findings/<key>/ledger.jsonl   # receipts for one candidate
 ```
-Append-only JSONL — never rewrite a row; add a new one. `<fingerprint>` comes from
-`references/finding-identity.md`. Timestamps are stamped by the caller (skills can't read the
-clock); if unavailable, use the scan-id ordinal.
+Append-only JSONL — never rewrite a row; add a new one. The canonical identity from
+`references/finding-identity.md` contains characters that are not safe in a directory name, so
+`<key>` is the 64-digit digest when a hashing tool computed one, and otherwise an ordinal such as
+`f-0001`. Either way, every row in the ledger carries the full canonical identity in an `identity`
+field, and matching uses that field, never the directory name. Timestamps are stamped by the
+caller (skills can't read the clock); if unavailable, use the scan-id ordinal.
 
 ## Receipts (rows in a finding's ledger)
 
@@ -35,7 +38,7 @@ Each candidate accumulates up to three receipt rows as it moves through the phas
 | Phase | Receipt records |
 |---|---|
 | **discovery** | candidate found: `ruleId`, `anchor`, surface, the sink matched, why it's a candidate |
-| **trace** (Rule 7) | source classification (literal / validated / user-controlled / un-traceable), the traced path, sanitizers crossed, confidence |
+| **trace** (Rule 7) | source classification (literal / protected for this sink / user-controlled without effective protection / not traceable), using the Rule 7 buckets, the traced path, sanitizers crossed, confidence |
 | **verification** | disposition: `reportable` / `pass` (traced clean) / `suppressed` (FP, with reason) / `deferred` (needs human verification, with the proof gap). For Ultra: the independent verifier's vote. |
 
 A candidate that reaches the report must have a discovery + trace receipt and a verification
@@ -54,8 +57,9 @@ the ledger, so an interrupted scan reconstructs its completed work instead of re
 - `scan-memory.md` (`.snitch/memory.md`) — durable, cross-scan lessons (FP patterns, sanitizer
   locations). The ledger is per-scan state. Don't conflate.
 - `coverage-accounting.md` — the Coverage section is a projection of `surfaces.jsonl` + dispositions.
-- `finding-identity.md` — supplies the `<fingerprint>` key + enables delta vs the previous scan's
-  ledger.
+- `finding-identity.md` — supplies the canonical identity each row carries.
+- `scan-history.md` — owns comparison with an earlier scan's ledger or report. The ledger records
+  what this scan did; it does not decide that an earlier Finding is resolved.
 - Never write secrets or PII into the ledger (same rule as scan-memory); redact per Rule 5.
 
 ## Forbidden claims
@@ -63,9 +67,3 @@ the ledger, so an interrupted scan reconstructs its completed work instead of re
 - Reporting a finding "verified" with no verification receipt behind it.
 - Marking a scan complete while finding ledgers lack verification/deferred rows.
 - Storing raw secrets/PII in ledger rows.
-
----
-
-*Phase-receipt / resumable-coverage concept informed by codex-security's candidate-ledger model,
-reimplemented as a lightweight append-only JSONL layer over snitch's existing discovery/Rule-7/
-verification phases. Internal reference; ledger files are local scan state, never shipped.*

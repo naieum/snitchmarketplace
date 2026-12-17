@@ -11,6 +11,7 @@ At scan start, check for:
 - `turbo.json` -- detect from pipeline configuration
 - `rush.json` -- list projects from `projects` field
 - Multiple `package.json` files in subdirectories
+- Workspace declarations in other ecosystems: Cargo `[workspace]`, a `go.work` file, a .NET solution with several projects, Gradle `settings.gradle` includes
 
 ## If Monorepo Detected
 
@@ -32,13 +33,17 @@ Enter selection:
 
 If specific packages selected, restrict searches by content and path to those directories only.
 
-Report findings grouped by package:
-```
-## Package: @myapp/api
-### Finding 1: ...
+Finding anchors stay relative to the repository root in every case (`references/finding-identity.md`), so a package-scoped scan and a whole-repository scan give the same Finding the same identity. Quick selection (`references/smart-detection.md`) runs once over the selected packages: evidence in a package outside the selection does not make a category a candidate. Packages that were not selected are recorded as out of scope, and their earlier Findings are `not reassessed` in any comparison (`references/scan-history.md`).
 
-## Package: @myapp/web
-### Finding 2: ...
+Without user input, scan all packages rather than choosing for the user.
+
+Within each severity section of `references/report-template.md`, group Findings by package; the severity sections and priority order stay as that file sets them:
+```
+## High Findings
+#### Package: @myapp/api
+### 1. ...
+#### Package: @myapp/web
+### 2. ...
 ```
 
 ## Shared Dependencies
