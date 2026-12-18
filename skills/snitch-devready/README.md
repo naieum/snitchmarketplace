@@ -1,6 +1,6 @@
-# snitch-devready v0.7.0
+# snitch-devready v0.8.1
 
-Is your repo ready for an AI coding assistant? Sets up the config, commands, and permissions it needs. |
+Can your coding agent run the project and check its work? Sets up the environment and verifies the workflow across the agents you use.
 
 ## Install
 
@@ -13,7 +13,7 @@ Claude Code:
 
 Any other tool that loads Agent Skills: copy this folder into your tool's skills
 directory (for example `~/.cursor/skills/` or `~/.codex/skills/`), then ask in
-plain words for an audit.
+plain words to set up the project or review the existing environment.
 
 The skill itself lives in [`SKILL.md`](SKILL.md). No build step, no server, no
 telemetry; it runs on your model, against your code.

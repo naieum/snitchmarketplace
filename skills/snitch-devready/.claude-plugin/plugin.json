@@ -1,7 +1,7 @@
 {
   "name": "snitch-devready",
-  "description": "Is your repo ready for an AI coding assistant? Sets up the config, commands, and permissions it needs.",
-  "version": "0.7.0",
+  "description": "Can your coding agent run the project and check its work? Sets up the environment and verifies the workflow across the agents you use.",
+  "version": "0.8.1",
   "author": {
     "name": "Snitch",
     "url": "https://snitchplugin.com"

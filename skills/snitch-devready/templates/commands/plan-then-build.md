@@ -12,4 +12,4 @@ For the request: **$ARGUMENTS**
 3. Present a short, concrete plan: files to touch, the approach, and risks.
 4. **Stop and ask for approval before writing any code.**
 5. After approval, implement, then verify against the project's feedback loop
-   (tests/screenshots — see CLAUDE.md).
+   (tests/screenshots — see project instructions).

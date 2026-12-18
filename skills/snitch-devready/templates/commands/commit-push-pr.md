@@ -4,6 +4,8 @@ description: Commit current changes, push to a branch, and open a PR
 
 # Commit, push, PR
 
+Proceed only for explicitly authorized actions, including push and PR creation.
+
 1. Review the working tree (`git status`, `git diff`).
 2. Infer the repo's commit-message style from recent `git log` and match it.
 3. Confirm the intended branch before committing. Create a task branch first when needed;

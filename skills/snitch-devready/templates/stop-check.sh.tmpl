@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run from the project root. Keep command output out of hook JSON.
+set -uo pipefail
+command -v jq >/dev/null || { echo 'jq required for the verification hook' >&2; exit 1; }
+retry=$(jq -r 'if .stop_hook_active == true then "yes" else "no" end') || exit 1
+cd "${CLAUDE_PROJECT_DIR:?project root required}" || exit 1
+if ( {{VERIFY_CMD}} ) </dev/null >/dev/null 2>&1; then
+  exit 0
+else
+  status=$?
+fi
+if [[ "$retry" == yes ]]; then
+  jq -n --arg msg "Verification still failed (exit $status). Review the project check before accepting changes." '{systemMessage:$msg}'
+else
+  jq -n --arg msg "Verification failed (exit $status). Run the project check directly, fix within scope or report the blocker. Do not claim success." '{decision:"block",reason:$msg}'
+fi

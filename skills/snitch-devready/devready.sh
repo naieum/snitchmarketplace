@@ -21,12 +21,13 @@ orchestrates. Run `detect` first, then branch on `.mode`.
 Read tools (JSON on stdout):
   detect                 classify cwd: greenfield | thin-greenfield | brownfield
                          + stacks, package_managers, ui, spec_files, git depth,
-                         existing Claude artifacts
+                         existing agent artifacts
+  environment            root setup, runtime, service and agent file inventory
   standards              the repo's enforcement surface: defined standards
-                         (linters, formatters, typecheck, tests) vs actual gates
+                         (linters, formatters, typecheck, tests) and possible gates
                          (commit hooks, CI, Claude Code hooks) + the gaps
   extensions [--window N] [--no-cli]
-                         the agent extension surface loaded for this project:
+                         the Claude Code extension surface loaded for this project:
                          skills (with est. listing cost vs the ~1% budget),
                          enabled plugins (cost via `claude plugin details`),
                          MCP servers by scope, and the overrides already in
@@ -34,7 +35,7 @@ Read tools (JSON on stdout):
   perms [project_kind]   starter permissions allow/deny for settings.local.json
                          (kinds: node|python|rust|go|ruby|php|jvm|dotnet)
   template <name>        print a bundled template to stdout
-                         (names: claude-md | standards-claude-md | settings |
+                         (names: agents-md | stop-check | claude-md | standards-claude-md | settings |
                           settings-hooks | mcp-screenshot |
                           cmd-plan-then-build | cmd-build-feature |
                           cmd-commit-push-pr | cmd-what-did-i-ship | skill-md |
@@ -64,7 +65,8 @@ doctor_run() {
 template_run() {
   local name="${1:-}"
   case "$name" in
-    claude-md)            cat "$TPL_DIR/CLAUDE.md.tmpl" ;;
+    stop-check)           cat "$TPL_DIR/stop-check.sh.tmpl" ;;
+    agents-md|claude-md)            cat "$TPL_DIR/CLAUDE.md.tmpl" ;;
     standards-claude-md)  cat "$TPL_DIR/CLAUDE-standards.md.tmpl" ;;
     settings)             cat "$TPL_DIR/settings.local.json.tmpl" ;;
     settings-hooks)       cat "$TPL_DIR/settings.hooks.json.tmpl" ;;
@@ -84,6 +86,7 @@ main() {
   local cmd="${1:-help}"; shift || true
   case "$cmd" in
     detect)    . "$LIB_DIR/detect.sh";    run_detect "$@" ;;
+    environment) . "$LIB_DIR/environment.sh"; run_environment "$@" ;;
     standards) . "$LIB_DIR/standards.sh"; run_standards "$@" ;;
     extensions) . "$LIB_DIR/extensions.sh"; run_extensions "$@" ;;
     perms)     . "$LIB_DIR/perms.sh";     run_perms "$@" ;;

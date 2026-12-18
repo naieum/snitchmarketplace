@@ -49,8 +49,8 @@
     {
       "name": "snitch-devready",
       "source": "./skills/snitch-devready",
-      "description": "Is your repo ready for an AI coding assistant? Sets up the config, commands, and permissions it needs.",
-      "version": "0.7.0",
+      "description": "Can your coding agent run the project and check its work? Sets up the environment and verifies the workflow across the agents you use.",
+      "version": "0.8.1",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },
@@ -114,7 +114,7 @@
       "name": "snitch-router",
       "source": "./skills/snitch-router",
       "description": "Not sure which skill you need? Ask this one and it points you to the right skill or flow.",
-      "version": "0.13.2",
+      "version": "0.13.3",
       "license": "MIT with Commons Clause",
       "homepage": "https://snitchplugin.com"
     },

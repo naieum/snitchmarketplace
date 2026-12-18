@@ -61,7 +61,7 @@ _det_code_file_count() {
        -o -name '*.java' -o -name '*.kt' -o -name '*.php' -o -name '*.swift' \
        -o -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' \
        -o -name '*.hpp' -o -name '*.cs' \) -print 2>/dev/null \
-    | grep -c . || printf '0'
+    | awk 'END { print NR }'
 }
 
 _det_stacks() {
@@ -156,8 +156,9 @@ _det_has_manifest() {
   printf '0'
 }
 
+# Linked worktrees and submodules store a .git file instead of a directory.
 _det_git_commits() {
-  if [[ -d .git ]] && command -v git >/dev/null 2>&1; then
+  if [[ -d .git || -f .git ]] && command -v git >/dev/null 2>&1; then
     git rev-list --count HEAD 2>/dev/null || printf '0'
   else
     printf '0'
@@ -200,7 +201,7 @@ run_detect() {
   [[ -z "$git_commits" ]] && git_commits=0
   mode="$(_det_classify "$code_files" "$stacks" "$has_manifest" "$git_commits")"
 
-  local git_present="false"; [[ -d .git ]] && git_present="true"
+  local git_present="false"; [[ -d .git || -f .git ]] && git_present="true"
   local has_claude_md="false"; [[ -f CLAUDE.md ]] && has_claude_md="true"
   local has_settings="false"; [[ -f .claude/settings.local.json || -f .claude/settings.json ]] && has_settings="true"
   local has_mcp="false"; [[ -f .mcp.json ]] && has_mcp="true"

@@ -6,7 +6,7 @@ license: MIT with Commons Clause
 compatibility: Standalone skill — runs in any AI coding tool that loads Agent Skills. Pure guidance; no server, tools, or external calls required.
 metadata:
   author: Snitch
-  version: 0.13.2
+  version: 0.13.3
   homepage: https://snitchplugin.com
 ---
 
@@ -51,10 +51,8 @@ for; planning does not authorize building, and auditing does not authorize fixes
    `docs/PLAN.md` shaped by the project's own hard parts (best option per part, rejected
    options, phases, verification that includes what must be refused), optionally exported
    as a task list for an agent build loop. Planning does not authorize building.
-2. **`snitch-devready`** runs beside it on greenfield: blueprint makes the product decisions
-   good, devready makes the repo good for agents (CLAUDE.md/AGENTS.md, commands, permissions,
-   the two-tier coding standard wired to real gates, and a scoped extension surface — which
-   skills, plugins and MCP servers this repo loads). Neither replaces the other.
+2. **`snitch-devready`** runs alongside blueprint on greenfield. It sets up the development
+   environment and records how the team's agents will run and verify the project.
 3. Build to the blueprint's specs. For any new persuasive page, the blueprint cites CLOSER as
    the default section order; the deep per-stage work belongs to **`snitch-focusedcopy`**.
 4. **`snitch-cmo`** inherits the blueprint: when `BLUEPRINT.md` exists, cmo reads its audience
@@ -252,13 +250,10 @@ section order → focusedcopy; decide the number → blueprint; decide the strat
   product-agnostic — carriers, hosted agent platforms, realtime speech APIs and open-source
   voice frameworks all resolve to the same eleven call-path hops — with per-platform notes on
   what each one already verifies, signs, or caps by default.
-- **`snitch-devready`** is runnable any time on brownfield too — "make this repo
-  Claude-ready" needs no blueprint. Its standards inventory is presence-only; enforcement
-  requires tracing real commands and failure handling. Permissions start narrowly. Its
-  extension-surface move judges skills, plugins and MCP servers on **fit with this repo**
-  and checks the answer in for the team; it is not the host's own machine-wide, usage-history
-  cleanup (on Claude Code that is `/doctor`), and it reports no token saving for MCP servers
-  whose tool schemas are deferred.
+- **`snitch-devready`** also works on existing repos without a blueprint. Use it for agent
+  instructions, repeatable setup, standards and verification across coding agents. It checks
+  actual enforcement separately from config presence. Extension reviews, CI, cloud setup
+  and parallel work are optional. Security audits belong to snitch-security.
 - **`snitch-blueprint`** is not greenfield-only either: it has a brownfield entry for the
   mid-build case where pages exist but nobody decided who they're for. It derives the
   blueprint from what already exists, surfaces the undeclared decisions, and course-corrects.
